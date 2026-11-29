@@ -7,168 +7,200 @@ classification and reranking. The final pipeline should retrieve candidate
 skills, classify each candidate as non-relevant, contextual, or core, and use
 that information to produce a better final ranking.
 
-The saved Phase 1 results remain the baseline. They should not be retrained or
-recomputed unless a reproducibility check is required.
+The saved Phase 1 results remain the reference. Models from Phase 1 are not
+retrained.
 
-## Phase 1 baseline
+## Phase 2 baseline
 
-Use the existing results as the fixed reference:
+The Phase 2 baseline and retriever is **zero-shot `TechWolf/JobBERT-v2` with
+mean aliases**, the best Phase 1 system (graded nDCG 0.7381). Notebook 08
+re-encodes it and confirms that all Phase 1 metrics are reproduced exactly.
 
-- zero-shot JobBERT with mean aliases;
-- fine-tuned JobBERT with mean aliases;
-- the full development corpus and qrels;
-- graded nDCG, MAP, MRR, and Precision@K.
+Fine-tuned JobBERT (graded nDCG 0.7319) is kept in the final table for
+comparison only. It is not used as the retriever because it keeps fewer
+relevant skills in large candidate pools (81.9% vs 92.1% at K = 1000).
 
-The authoritative aggregate results are stored in
-`results/final_system_comparison.csv` and
+Phase 1 reference results: `results/final_system_comparison.csv` and
 `results/finetuning_selected_models.csv`.
 
-## Experiment 1: Candidate recall
+## Shared data and evaluation protocol
 
-Measure whether JobBERT retrieves relevant skills into a restricted candidate
-pool before adding a classifier. Evaluate top-10, top-25, top-50, top-100,
-top-200, top-500, top-1000, top-2000, and top-5000 candidates.
+All Phase 2 notebooks use the shared module `phase2_data.py` and the files
+produced by notebook 08, so every experiment uses identical candidates,
+labels, and splits.
 
-Report:
+| File | Content |
+|---|---|
+| `data/processed/train_candidates.csv.gz` | Zero-shot JobBERT top-200 skills for each training job plus all known positives outside the top-200; labels 0/1/2; `split` = `train` / `val` |
+| `data/processed/dev_candidates.csv.gz` | Zero-shot JobBERT top-1000 skills for each development query; labels from qrels; `split` = `tune` / `test` |
+| `data/processed/dev_split.csv` | Fixed 50/50 split (seed 42) of the 304 development queries |
 
-- Recall@K for all relevant skills;
-- Recall@K for core skills;
-- the computational cost of each candidate-pool size.
-
-Select K using both recall and inference cost. The first run showed that
-top-50 and top-100 are not safe pools: they capture only about 12--14% and
-23--24% of all relevant skills, respectively. The measured micro Recall@1000
-was 92.1% for zero-shot JobBERT and 81.9% for fine-tuned JobBERT; at top-2000
-it was 96.9% and 93.6%. These results should guide the later classifier
-experiment rather than assuming that top-50 or top-100 is sufficient.
-
-The implementation and outputs are:
-
-- `experiments/phase2_01_candidate_recall.py`;
-- `results/phase2_candidate_recall_summary.csv`;
-- `results/phase2_candidate_recall_per_query.csv`.
-
-This prevents the classifier from being evaluated on a candidate pool that
-already omits many correct skills.
-
-## Experiment 2: MLP embedding classifier
-
-Train a small multilayer perceptron (MLP) using existing JobBERT
-representations. The primary input should combine the job embedding, skill
-embedding, their element-wise interaction features, and cosine similarity.
-The MLP should have a small hidden layer and a three-class output; it is not
-intended to replace JobBERT or become a new language model.
-
-An optional logistic-regression classifier can be used as a simple sanity
-baseline, but the MLP is the main Experiment 2 model. Its output is:
-
-- `0`: non-relevant;
-- `1`: contextual;
-- `2`: core.
-
-Use the processed training pairs, mapping `essential` to `2`, `optional` to
-`1`, and synthetic negatives to `0`. Split by job title rather than by
-individual rows. Select the hidden size, dropout, learning rate, and training
-epochs using the training-derived validation split.
-
-Evaluate macro-F1, per-class precision and recall, balanced accuracy, and a
-confusion matrix.
-
-## Experiment 3: Cross-encoder classifier
-
-Train a transformer sequence-classification model that receives the job title
-and skill text together as one pair, for example:
-
-```text
-job title [SEP] skill text
+```python
+import phase2_data as p2
+train_c = p2.load_train_candidates()
+dev_c = p2.load_dev_candidates()
 ```
 
-The model has a three-class classification head:
+Labels: `0` not relevant, `1` contextual (optional), `2` core (essential).
 
-- `0`: non-relevant;
-- `1`: contextual;
-- `2`: core.
+Rules:
 
-Initialize it from a pretrained transformer suitable for English sentence
-pairs. If the JobBERT backbone can be used reliably with a sequence
-classification head, it is preferable for domain consistency; otherwise use a
-documented pretrained cross-encoder backbone and fine-tune it on the project
-labels. This model is not run against all 9,052 skills. Apply it only to the
-top-K candidates selected by Experiment 1.
+1. Train classifiers on `train_candidates` with `split == "train"`.
+2. Select classifier hyperparameters on `train_candidates` with `split == "val"`.
+3. Tune thresholds, reranking weights, and the final K on development `tune` queries.
+4. Report final Phase 2 results only on development `test` queries, and report
+   the baseline on the same `test` queries.
 
-Train it with cross-entropy on the same job-level splits and labels as the MLP
-classifier. Select training hyperparameters on the training-derived
-validation split. Compare it directly with the MLP using the same candidate
-pairs, labels, and classification metrics. The cross-encoder should model
-job-skill interactions more accurately, while the MLP should be faster at
-inference.
+The old `data/processed/train.csv` and `test.csv` use random negatives and are
+not used for Phase 2 classifiers: random pairs are much easier than the
+candidates that JobBERT actually retrieves.
 
-## Experiment 4: Reranking ablation
+## Experiment 1: Candidate recall and candidate pools (notebook 08)
 
-Compare the following systems:
+Measure how many relevant skills zero-shot JobBERT places in its top-K for
+K = 10, 25, 50, 100, 200, 500, 1000, 2000, 5000, and build the shared
+candidate pools.
 
-1. JobBERT retrieval only;
-2. JobBERT retrieval followed by classifier filtering;
-3. JobBERT retrieval with classifier probabilities used for reranking;
-4. JobBERT retrieval followed by cross-encoder classification and reranking.
+Reported per K: micro and mean Recall@K (all, core, contextual), fair recall,
+Precision@K, the recall ceiling of a perfect ranking, and the number of pairs
+a classifier must score.
 
-The reranker should combine the initial retrieval score with the predicted
-skill type. Any weighting parameters must be selected on training-derived
-validation data, not tuned on the final development benchmark.
+Development queries have about 186 relevant skills each (median 181, range
+45–439). Plain Recall@K at small K is therefore capped: even a perfect
+ranking reaches at most 0.27 at K = 50 and 0.53 at K = 100. Low recall at small
+K reflects the number of relevant skills, not a retrieval failure. Fair recall
+(found / min(K, relevant)) removes this cap.
 
-## Experiment 5: Final comparison
+The choice of K depends on how many relevant skills fall outside the pool,
+because the reranker cannot recover them:
 
-Compare the best Phase 2 system with the fixed Phase 1 systems:
+| K | Relevant kept (zero-shot) | Core kept | Pairs (304 queries) |
+|---:|---:|---:|---:|
+| 500 | 73.0% | 77.7% | 152,000 |
+| 1000 | 92.1% | 92.4% | 304,000 |
+| 2000 | 96.9% | 97.0% | 608,000 |
 
-- zero-shot JobBERT;
-- fine-tuned JobBERT;
-- JobBERT plus embedding classifier;
-- JobBERT plus cross-encoder classifier;
-- JobBERT plus classifier and reranking.
+The development pool uses K = 1000; K = 500 is the cheaper alternative. The
+final K is confirmed in Experiment 4 on the `tune` queries.
 
-Report retrieval metrics (graded nDCG, MAP, MRR, and Precision@K) separately
-from classification metrics (macro-F1, per-class precision and recall,
-balanced accuracy, and confusion matrix). Explain trade-offs when a system
-improves classification but does not improve every ranking metric.
+The training pool uses K = 200 plus all known positives. 3,007 training jobs
+are used; 4 training jobs whose title equals a development query title are
+removed, and 150 jobs (5%) form the `val` split. Only 40.3% of training
+positives fall inside the top-200, so positives outside it are added with
+their true JobBERT rank (`in_top_k = False`). Inside the top-200 the labels are
+strongly imbalanced (about 92% label 0), so classifiers should use class
+weights or resampling.
 
-## Experiment 6: Error analysis
+Outputs: `experiments/08_candidate_recall_and_pools.ipynb`,
+`results/phase2_candidate_recall_summary.csv`,
+`results/phase2_candidate_recall_per_query.csv`,
+`results/phase2_candidate_recall.png`, and the shared files above.
 
-Categorize errors into:
+## Experiment 2: MLP embedding classifier (notebook 09)
 
-- retrieval failure: a relevant skill was not present in top-K;
-- classification failure: a candidate received the wrong class;
-- reranking failure: the class was predicted correctly but the final order
-  was still poor.
+Train a small multilayer perceptron (MLP) on frozen zero-shot JobBERT
+representations. The input combines the job embedding, the skill embedding,
+their element-wise product and absolute difference, and the cosine similarity.
+The MLP has a small hidden layer and a three-class output; it is not intended
+to replace JobBERT.
 
-Inspect the hardest queries, quantify the frequency of each error category,
-and derive at least one targeted improvement. Validate that improvement on a
-separate validation split before reporting it as a result.
+A logistic-regression classifier can be used as a simple sanity baseline.
 
-## Recommended execution order
+Train on `train_candidates` (`split == "train"`), with label 0 coming from the
+JobBERT hard negatives. Select the hidden size, dropout, learning rate, epochs,
+and class weighting on `split == "val"`.
+
+Evaluate on the development candidate pool: macro-F1, per-class precision and
+recall, balanced accuracy, and a confusion matrix. Note that development jobs
+have about 186 relevant skills each versus about 38 for training jobs, so the
+class balance differs between training and development.
+
+## Experiment 3: Cross-encoder classifier (notebook 10)
+
+Fine-tune a transformer sequence-classification model that reads the job title
+and skill text together:
 
 ```text
-Fixed Phase 1 baseline
+job title [SEP] skill name
+```
+
+with a three-class head (`0` non-relevant, `1` contextual, `2` core).
+
+The backbone is `TechWolf/JobBERT-v2` (MPNet architecture, 109M parameters,
+initialised from `all-mpnet-base-v2`). It loads directly with
+`AutoModelForSequenceClassification(num_labels=3)`; only the classification
+head is new. This keeps JobBERT throughout the pipeline. If time allows,
+`cross-encoder/ms-marco-MiniLM-L12-v2` can be added as a smaller, general-domain
+comparison.
+
+Train with cross-entropy (class-weighted) on the same `train_candidates` and
+splits as the MLP, using fp16 on the GPU. Select hyperparameters on
+`split == "val"`. Apply the model only to the development candidate pool, never
+to all 9,052 skills. Compare it with the MLP on the same pairs, labels, and
+classification metrics, and report inference time for both.
+
+## Experiment 4: Reranking ablation (notebook 11)
+
+Compare on the development pool:
+
+1. JobBERT retrieval only (baseline);
+2. JobBERT retrieval followed by classifier filtering;
+3. JobBERT retrieval reranked with MLP probabilities;
+4. JobBERT retrieval reranked with cross-encoder probabilities.
+
+Reranking combines the JobBERT score with the expected relevance grade
+predicted by the classifier:
+
+```text
+expected grade = P(contextual) + 2 · P(core)
+final score    = α · JobBERT score + (1 − α) · expected grade
+```
+
+The expected grade matches the grades used by graded nDCG. Skills outside the
+top-K keep their JobBERT order below the reranked pool. Select α, the filtering
+threshold, and K (500 or 1000) on development `tune` queries only.
+
+## Experiment 5: Final comparison (notebook 11)
+
+On development `test` queries, compare:
+
+- zero-shot JobBERT (baseline);
+- fine-tuned JobBERT (Phase 1 reference);
+- JobBERT + MLP classifier and reranking;
+- JobBERT + cross-encoder classifier and reranking.
+
+Report retrieval metrics (graded nDCG, MAP, MRR, Precision@K) separately from
+classification metrics (macro-F1, per-class precision and recall, balanced
+accuracy, confusion matrix). Test differences against the baseline with a
+paired test over queries (paired bootstrap or randomization test) and report
+confidence intervals. Explain trade-offs when a system improves classification
+but not every ranking metric.
+
+## Execution order
+
+```text
+08 candidate recall + shared pools
         ↓
-Candidate Recall@K
-        ↓
-Embedding classifier
-        ↓
-Cross-encoder classifier
-        ↓
-Reranking ablation
-        ↓
-Final comparison
-        ↓
-Error analysis
+09 MLP classifier      10 cross-encoder classifier   (in parallel)
+        ↓                       ↓
+11 reranking ablation + final comparison
 ```
 
 The main Phase 2 comparison is:
 
 ```text
-fine-tuned JobBERT
+zero-shot JobBERT
 vs.
-fine-tuned JobBERT + cross-encoder classifier + reranking
+zero-shot JobBERT + cross-encoder classifier + reranking
 ```
 
-This keeps the successful Phase 1 retrieval component and adds the explicit
+This keeps the best Phase 1 retrieval component and adds the explicit
 skill-type prediction that is not implemented in the current pipeline.
+
+## Environment
+
+Phase 2 runs in the conda environment `job-skill-matching`
+(Python 3.12, `torch 2.14.1+cu126`, `sentence-transformers 6.2.0`,
+`transformers 5.20.2`) on an NVIDIA GPU. The fine-tuned Phase 1 models in
+`models/` are not stored in git; notebook 08 skips the fine-tuned comparison
+when they are missing.
