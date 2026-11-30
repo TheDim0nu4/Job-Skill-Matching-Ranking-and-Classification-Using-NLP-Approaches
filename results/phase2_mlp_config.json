@@ -1,0 +1,33 @@
+{
+  "selection_criterion": "lowest validation log-loss (split == 'val' of train_candidates)",
+  "logistic_regression": {
+    "model": "logistic_regression",
+    "hidden_size": null,
+    "dropout": 0.0,
+    "learning_rate": 0.001,
+    "class_weighting": "none",
+    "best_epoch": 13,
+    "epochs_run": 15,
+    "val_log_loss": 0.10097797304079091,
+    "val_macro_f1": 0.37913873362135275,
+    "train_seconds": 39.92897630005609
+  },
+  "mlp": {
+    "model": "mlp",
+    "hidden_size": 512,
+    "dropout": 0.3,
+    "learning_rate": 0.001,
+    "class_weighting": "none",
+    "best_epoch": 11,
+    "epochs_run": 13,
+    "val_log_loss": 0.08683995397272362,
+    "val_macro_f1": 0.4383843512282121,
+    "train_seconds": 132.29277719999664
+  },
+  "features": "[u, v, u*v, |u-v|, cos(u, v)] from frozen TechWolf/JobBERT-v2 (mean aliases)",
+  "embedding_dim": 1024,
+  "batch_size": 2048,
+  "max_epochs": 15,
+  "patience": 2,
+  "seed": 42
+}

@@ -178,13 +178,33 @@ def load_dev_candidates(with_text: bool = True) -> pd.DataFrame:
     return candidates
 
 
-def load_train_candidates(with_text: bool = True) -> pd.DataFrame:
-    """JobBERT top-K candidates plus all known positives for training jobs.
+def dev_alias_overlap_jobs() -> set[str]:
+    """Training jobs whose *any* ESCO alias equals a development query title.
 
-    Columns: job_id, skill_id, rank, score, in_top_k, label, split
+    Matching uses preferred and alternative titles (e.g. 'database administrator'
+    has the alternative title 'DBA', which is a dev query).
+    """
+    with open(TRAIN_DIR / "jobid2terms.json", encoding="utf-8") as handle:
+        job_terms = json.load(handle)
+    dev_titles = set(load_dev()["queries"]["jobtitle"].str.strip().str.lower())
+    return {
+        job_id for job_id, terms in job_terms.items()
+        if any(str(term).strip().lower() in dev_titles for term in terms)
+    }
+
+
+def load_train_candidates(with_text: bool = True, drop_dev_overlap: bool = True) -> pd.DataFrame:
+    """JobBERT top-K candidates (same K as the dev pool) for training jobs.
+
+    Columns: job_id, skill_id, rank, score, label, split
     (+ job_title, skill_name, skill_aliases).
+
+    drop_dev_overlap removes training jobs that share any alias with a dev query
+    (notebook 08 already excludes them; the filter is kept as a safeguard).
     """
     candidates = pd.read_csv(TRAIN_CANDIDATES_PATH)
+    if drop_dev_overlap:
+        candidates = candidates[~candidates["job_id"].isin(dev_alias_overlap_jobs())].reset_index(drop=True)
     if with_text:
         train = load_train()
         candidates = candidates.merge(train["jobs"], on="job_id", how="left")
