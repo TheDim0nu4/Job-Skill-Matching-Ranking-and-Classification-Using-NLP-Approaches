@@ -1,0 +1,13 @@
+{
+  "criterion": "macro-F1 on development tune queries",
+  "logistic_regression": {
+    "tune_macro_f1": 0.4423956780171845,
+    "t_rel": 0.027044010646187916,
+    "t_type": 0.6583323829585326
+  },
+  "mlp": {
+    "tune_macro_f1": 0.45074105669554626,
+    "t_rel": 0.01933948939986701,
+    "t_type": 0.6614116000605172
+  }
+}

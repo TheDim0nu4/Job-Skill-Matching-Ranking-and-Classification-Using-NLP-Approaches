@@ -31,7 +31,7 @@ labels, and splits.
 
 | File | Content |
 |---|---|
-| `data/processed/train_candidates.csv.gz` | Zero-shot JobBERT top-200 skills for each training job plus all known positives outside the top-200; labels 0/1/2; `split` = `train` / `val` |
+| `data/processed/train_candidates.csv.gz` | Zero-shot JobBERT top-1000 skills for each training job; labels 0/1/2; `split` = `train` / `val` |
 | `data/processed/dev_candidates.csv.gz` | Zero-shot JobBERT top-1000 skills for each development query; labels from qrels; `split` = `tune` / `test` |
 | `data/processed/dev_split.csv` | Fixed 50/50 split (seed 42) of the 304 development queries |
 
@@ -83,13 +83,14 @@ because the reranker cannot recover them:
 The development pool uses K = 1000; K = 500 is the cheaper alternative. The
 final K is confirmed in Experiment 4 on the `tune` queries.
 
-The training pool uses K = 200 plus all known positives. 3,007 training jobs
-are used; 4 training jobs whose title equals a development query title are
-removed, and 150 jobs (5%) form the `val` split. Only 40.3% of training
-positives fall inside the top-200, so positives outside it are added with
-their true JobBERT rank (`in_top_k = False`). Inside the top-200 the labels are
-strongly imbalanced (about 92% label 0), so classifiers should use class
-weights or resampling.
+The training pool uses the same K = 1000 as the development pool, so the
+classifiers are trained on the same kind of candidates they score at
+development time. 12 training jobs that share a preferred or alternative ESCO
+title with a development query (for example `database administrator` / dev
+`DBA`) are removed, leaving 2,999 jobs (2,999,000 pairs); 149 jobs (5%) form the
+`val` split. 64.8% of the training positives fall inside the top-1000. The
+labels are strongly imbalanced (about 97.5% label 0), so classifiers should use
+class weights or resampling.
 
 Outputs: `experiments/08_candidate_recall_and_pools.ipynb`,
 `results/phase2_candidate_recall_summary.csv`,
@@ -114,6 +115,19 @@ Evaluate on the development candidate pool: macro-F1, per-class precision and
 recall, balanced accuracy, and a confusion matrix. Note that development jobs
 have about 186 relevant skills each versus about 38 for training jobs, so the
 class balance differs between training and development.
+
+**How good can core-vs-contextual get (interpretation bound).** The development
+labels were produced by an LLM judge (gpt-5-mini). In the Task B overview
+(Table 5), a human and the LLM agree on core vs contextual for 76.9% of skills
+that both consider relevant. Among relevant development skills 71% are
+contextual, so always answering "contextual" already gives 71%; corrected for
+chance, the human–LLM agreement is Cohen's κ ≈ 0.54. We report the same κ for
+our classifiers (predicted vs gold type on gold-relevant pairs). A κ close to
+0.54 means the model agrees with the labels about as well as a human
+annotator does. This is a reference point, not a hard limit: the model learns
+the LLM labels and could in principle agree with them more than a human does;
+the human check also covers only 22 job titles. The JobBERT cosine alone
+separates core from contextual only weakly (AUC 0.56–0.58 inside the pool).
 
 ## Experiment 3: Cross-encoder classifier (notebook 10)
 

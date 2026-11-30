@@ -46,13 +46,14 @@ and [data description](https://talentclef.github.io/talentclef/docs/talentclef-2
 The repository contains the Task B training data and a development/validation
 subset used for local evaluation:
 
-| Data | Contents | Approximate size |
+| Data | Contents | Size |
 |---|---|---:|
-| Raw training mappings | Job-skill relations | 114,698 rows |
-| Processed training pairs | Positive pairs plus sampled negatives | 164,700 rows |
+| Raw training mappings | Job-skill relations | 114,699 data rows |
+| Processed training pairs | Positive pairs plus sampled negatives | 164,699 data rows |
+| Processed validation-derived pairs | Positive pairs plus sampled negatives | 96,418 data rows |
 | Development queries | Job titles | 304 |
 | Development corpus | Candidate skills | 9,052 |
-| Development judgments | Graded qrels | 56,417 rows |
+| Development judgments | Graded qrels | 56,418 data rows |
 
 The processed training labels are:
 
@@ -60,10 +61,47 @@ The processed training labels are:
 - `1`: contextual/optional skill;
 - `2`: core/essential skill.
 
+The qrels explicitly contain grade `2` for core skills and grade `1` for
+contextual skills. They contain no explicit grade-0 rows; candidate skills
+absent from the qrels are treated as grade `0` during evaluation.
+
 `data/processed/test.csv` is a locally generated, validation-derived table
 with sampled negatives. It is **not** the official hidden Task B test set. The
 main ranking evaluation instead uses the raw development queries, complete
 skill corpus, and `qrels.tsv`.
+
+### Training labels (ESCO) vs. development labels (qrels)
+
+The training and development labels come from two different annotation
+processes and describe different notions of skill importance. The development
+qrels are the ground truth for all evaluations in this repository, as in the
+official Task B benchmark; the ESCO training labels are used only as a
+training signal.
+
+| | Training data (`job2skill.tsv`) | Development qrels (`qrels.tsv`) |
+|---|---|---|
+| Source | ESCO occupation–skill relations, curated by ESCO | TalentCLEF 2026 re-annotation with an LLM judge (gpt-5-mini) and a written rubric |
+| Labels | `essential`, `optional` | `core` (grade 2), `contextual` (grade 1) |
+| Meaning of the higher label | skill usually required for the occupation | skill required in essentially every realistic instance of the occupation |
+| Meaning of the lower label | skill that may be required | skill required only in an identifiable variant (industry, organisation, specialisation) |
+| Candidate skills judged | ESCO relations only | JobBERT-v2 top-750 per job title plus all 2025 judgments |
+| Relevant skills per job | 38 on average | 186 on average |
+| Share of the higher label | 54.5% essential | 28.6% core |
+
+Consequences for modelling:
+
+- A skill not listed in ESCO for an occupation (label `0` in the Phase 2
+  training pool) may still be relevant under the development rubric.
+- The labels transfer weakly between the two schemes. For the 12 development
+  queries that share a title with a training occupation, the essential/optional
+  label matches the core/contextual grade for 66% of the 193 shared pairs. The
+  Task B overview reports that only 31.7% of training `essential` pairs and
+  23.6% of `optional` pairs align with the evaluation core grade
+  ([`refs/task_b_overview.pdf`](refs/task_b_overview.pdf), Section 6.4).
+- The development labels themselves are not error-free: on a human-validated
+  sample of 22 job titles, a human and the LLM judge agree on core vs.
+  contextual for 76.9% of skills that both consider relevant (Cohen's κ ≈ 0.54;
+  [`refs/task_b_overview.pdf`](refs/task_b_overview.pdf), Table 5).
 
 ## Repository contents
 
@@ -72,6 +110,8 @@ skill corpus, and `qrels.tsv`.
 - `data/raw/TaskB/training/` contains the ESCO training mappings and aliases.
 - `data/raw/TaskB/validation/` contains development queries, the skill
   corpus, and graded relevance judgments.
+- `jobid2terms.json` contains 3,039 job-title entries and `skillid2terms.json`
+  contains 13,939 skill entries.
 - `data/processed/train.csv` contains job/skill text pairs with labels:
   `0` = irrelevant, `1` = contextual, and `2` = core.
 - `data/processed/test.csv` is a processed validation-derived table with
@@ -121,7 +161,9 @@ performs the final comparison and error analysis.
 
 The fine-tuning experiment improves retrieval relevance, but it does not train
 an explicit core/contextual classifier: labels `1` and `2` are both treated as
-positive matches. The distinction is evaluated through graded metrics.
+positive matches. The distinction is evaluated through graded metrics. No
+separate classification head predicts core, contextual, complementary, or
+transversal classes.
 
 ## Evaluation
 
@@ -170,26 +212,10 @@ and [`results/error_analysis_hardest_jobs.csv`](results/error_analysis_hardest_j
 See [`results.md`](results.md) for the complete current results table and a
 short interpretation.
 
-## Limitations
-
-- Sampled negative pairs may contain valid but unrecorded job-skill relations.
-- The fine-tuned model learns relevance but does not explicitly classify core
-  versus contextual skills.
-- Fine-tuned model weights are local artifacts and are not stored in the
-  repository.
-- Pretrained model downloads require access to Hugging Face.
-- Dependency versions are not pinned in `requirements.txt`.
-- Results report means over development queries but do not include confidence
-  intervals or significance tests.
-- The hardest-job exports support qualitative review, but no manual
-  annotation has yet been completed.
-- Development results should not be interpreted as official hidden-test
-  performance.
-
 ## Project report
 
 [`report.md`](report.md) provides the project-oriented description of the
-problem, data, methods, experiments, results, limitations, and conclusions.
+problem, data, methods, experiments, results, and conclusions.
 
 ## Installation
 
