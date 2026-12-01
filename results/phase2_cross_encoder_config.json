@@ -1,0 +1,25 @@
+{
+  "selection_criterion": "lowest validation log-loss (split == 'val' of train_candidates, prior-corrected)",
+  "selected": {
+    "jobbert": {
+      "hf_name": "TechWolf/JobBERT-v2",
+      "lr": 4e-05,
+      "class_weighting": "balanced",
+      "best_epoch": 2,
+      "epochs_run": 2,
+      "val_log_loss": 0.09593442193994327,
+      "val_macro_f1": 0.40288850618713345,
+      "train_seconds": 429.5270195999765
+    }
+  },
+  "max_len": 48,
+  "batch_size": 64,
+  "max_epochs": 2,
+  "neg_to_pos_ratio": 5,
+  "max_train_pairs": 100000,
+  "train_pairs_used": 99996,
+  "val_pairs_used": 60000,
+  "skill_text_mode": "first",
+  "fp16": true,
+  "seed": 42
+}

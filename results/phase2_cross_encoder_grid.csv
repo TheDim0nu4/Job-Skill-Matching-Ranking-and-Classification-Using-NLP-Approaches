@@ -1,0 +1,3 @@
+backbone,lr,class_weighting,best_epoch,epochs_run,val_log_loss,val_macro_f1,train_seconds
+jobbert,2e-05,balanced,2,2,0.09723566528473605,0.32944687523710764,424.50561039999593
+jobbert,4e-05,balanced,2,2,0.09593442193994327,0.40288850618713345,429.5270195999765
