@@ -1,0 +1,41 @@
+{
+  "baseline_tune_ndcg_graded": 0.7377013162481593,
+  "selected": {
+    "ce_filter": {
+      "classifier": "ce",
+      "method": "filter",
+      "K": 1000,
+      "alpha": null,
+      "threshold": 0.03515440000000003,
+      "tune_ndcg_graded": 0.7540880953801917,
+      "drop_share": 0.8
+    },
+    "ce_rerank": {
+      "classifier": "ce",
+      "method": "rerank",
+      "K": 1000,
+      "alpha": 0.55,
+      "threshold": null,
+      "tune_ndcg_graded": 0.7625633053692997,
+      "drop_share": null
+    },
+    "mlp_filter": {
+      "classifier": "mlp",
+      "method": "filter",
+      "K": 500,
+      "alpha": null,
+      "threshold": 0.04159720000000001,
+      "tune_ndcg_graded": 0.7485682450418069,
+      "drop_share": 0.8
+    },
+    "mlp_rerank": {
+      "classifier": "mlp",
+      "method": "rerank",
+      "K": 500,
+      "alpha": 0.1,
+      "threshold": null,
+      "tune_ndcg_graded": 0.7563107905514174,
+      "drop_share": null
+    }
+  }
+}
