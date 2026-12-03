@@ -1,13 +1,24 @@
-pandas==3.0.6
-numpy==2.5.4
-scikit-learn==1.9.1
-scipy==1.18.1
-sentence-transformers==6.1.0
+# Python 3.12. Exact versions used to produce the results in this repository.
+#
+# Install the CUDA build of PyTorch FIRST (plain `pip install torch` gives a CPU-only
+# build on Windows, which makes notebooks 06 and 10 impractically slow):
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
+# then:
+#   pip install -r requirements.txt
+
 torch==2.14.1
-transformers==5.19.0
+sentence-transformers==6.2.0
+transformers==5.20.2
+huggingface-hub==2.3.0
 datasets==5.1.0
 accelerate==1.15.0
+numpy==2.2.6
+pandas==2.2.3
+scipy==1.15.3
+scikit-learn==1.7.2
 matplotlib==3.11.2
-tqdm==4.70.1
+ranx==0.3.21
 jupyter==1.1.1
+nbconvert==7.17.2
+nbformat==5.11.1
 ipykernel==7.4.0

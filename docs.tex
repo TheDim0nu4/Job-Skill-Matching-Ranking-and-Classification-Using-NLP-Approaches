@@ -1,8 +1,9 @@
 \documentclass[12pt,a4paper]{article}
 
+\PassOptionsToPackage{hyphens,obeyspaces,spaces}{url}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage[slovak,english]{babel}
+\usepackage[english,slovak]{babel}
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{geometry}
@@ -20,50 +21,63 @@
 \usepackage[backend=biber,style=ieee,maxcitenames=2]{biblatex}
 
 \geometry{margin=2.5cm}
+\setlength{\emergencystretch}{2em} % lets paragraphs with long code names avoid running into the margin
 \hypersetup{
   colorlinks=true,
   linkcolor=blue!50!black,
   citecolor=blue!50!black,
   urlcolor=blue!50!black,
   pdftitle={Zhoda pracovných pozícií a zručností},
-  pdfauthor={Tím projektu}
+  pdfauthor={Anatolii Vasylov, Valeriia Nikolaieva, Danil Kozhan, Dmytro Skrypchenko}
 }
 \addbibresource{refs.bib}
 
-\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\model}[1]{\texttt{\detokenize{#1}}}
+% Code, file and model names: typewriter font; \nolinkurl (url package, loaded by
+% hyperref) allows line breaks only at _ / . - so long names do not run into the margin.
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\model}[1]{\nolinkurl{#1}}
+% Values that depend on runs which are not finished yet (remove before submission).
+\newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
+% Pending value inside a table cell: red value (or ?) that keeps the column narrow.
+\newcommand{\pend}[1][?]{\textcolor{red}{#1}}
 
 \title{\textbf{Zhoda pracovných pozícií a zručností}\\
-\large Semantické vyhľadávanie a hodnotenie typov zručností v úlohe TalentCLEF 2026 Task B}
-\author{Tím projektu}
-\date{25. október 2026}
+\large Vyhľadávanie ESCO zručností a ich klasifikácia v TalentCLEF 2026}
+\author{Anatolii Vasylov \and Valeriia Nikolaieva \and Danil Kozhan \and Dmytro Skrypchenko}
+\date{2026}
 
 \begin{document}
 \selectlanguage{slovak}
 \maketitle
 
 \begin{abstract}
-Táto práca sa zaoberá úlohou TalentCLEF 2026 Task B, ktorej cieľom je
-vyhľadať zručnosti relevantné pre názov pracovnej pozície a zoradiť ich podľa
-relevantnosti. Zároveň úloha rozlišuje medzi základnými zručnosťami
-(\emph{core}) a kontextovými zručnosťami (\emph{contextual}). Navrhli sme
-reprodukovateľný experimentálny pipeline založený na sentence-embedding
-modeloch, kosínovej podobnosti, reprezentácii ESCO zručností pomocou aliasov
-a kontrastívnom fine-tuningu vybraných modelov. Porovnali sme päť
-predtrénovaných modelov a tri stratégie spracovania aliasov. Najlepší výsledok
-podľa graded nDCG dosiahol model \model{TechWolf/JobBERT-v2} bez fine-tuningu,
-pri priemerovaní embeddingov všetkých aliasov zručnosti
-(\(nDCG=0{,}7381\)). Fine-tuning zlepšil všeobecné modely E5 a MPNet, zatiaľ
-čo pri JobBERT zlepšil najmä presnosť v horných pozíciách. Podľa dostupných
-qrels modely lepšie oddeľujú posudzované relevantné položky od
-nepozitívnych alebo nehodnotených kandidátov než zoradia základné a
-kontextové zručnosti.
+Práca rieši úlohu TalentCLEF 2026 Task B: pre názov pracovnej pozície
+vyhľadať relevantné ESCO zručnosti, zoradiť ich a rozlíšiť základné
+(\emph{core}) a kontextové (\emph{contextual}) zručnosti. V prvej etape sme
+porovnali päť sentence-embedding modelov, tri reprezentácie aliasov zručností
+a kontrastívny fine-tuning; najlepším systémom bol \model{TechWolf/JobBERT-v2}
+bez fine-tuningu (graded nDCG \(0{,}7381\) na 304 development dotazoch).
+V druhej etape sme tento retriever rozšírili o explicitnú klasifikáciu typu
+zručnosti a reranking. Pre najlepších kandidátov JobBERT predpovedá
+klasifikátor pravdepodobnosti tried \emph{nerelevantná}, \emph{contextual} a
+\emph{core}; porovnali sme MLP nad zmrazenými embeddingmi a fine-tunovaný
+cross-encoder. Cross-encoder rozlišuje core a contextual výrazne lepšie (AUC
+\(0{,}756\) oproti \(0{,}684\) pri MLP a \(0{,}577\) pri kosínovom skóre).
+Reranking podľa očakávaného stupňa relevancie s cross-encoderom zlepšil na
+oddelených testovacích dotazoch graded nDCG z \(0{,}7384\) na \(0{,}7659\) a
+MAP z \(0{,}342\) na \(0{,}385\); zlepšenie je štatisticky významné aj po
+Holmovej korekcii.
+Správnosť našej implementácie metrík sme overili oficiálnym evaluačným
+skriptom TalentCLEF.
 \end{abstract}
 
 \noindent\textbf{Kľúčové slová:} spracovanie prirodzeného jazyka, sentence
-embeddings, ESCO, vyhľadávanie zručností, ranking, TalentCLEF, JobBERT
+embeddings, ESCO, vyhľadávanie zručností, reranking, klasifikácia, TalentCLEF,
+JobBERT
 
+% ======================================================================
 \section{Problém, motivácia a ciele}
+% ======================================================================
 
 Digitálne pracovné portály, nástroje na odporúčanie pracovných ponúk a systémy
 na analýzu trhu práce potrebujú prepájať neštruktúrovaný text pracovných
@@ -75,22 +89,15 @@ alebo organizáciami.
 
 TalentCLEF 2026 Task B formalizuje tento problém ako vyhľadávanie zručností
 pre názov pracovnej pozície a klasifikáciu typu nájdenej zručnosti
-\parencite{talentclef2026overviewb}. V kontexte úlohy je základná zručnosť
+\parencite{talentclef2026overviewb}. Základná (\emph{core}) zručnosť je
 potrebná na výkon práce bez ohľadu na konkrétneho zamestnávateľa alebo
-pracovné prostredie. Kontextová zručnosť závisí viac od organizácie, odvetvia
-alebo projektu a má preto voliteľnejší charakter.
+pracovné prostredie. Kontextová (\emph{contextual}) zručnosť je potrebná iba
+v určitom variante povolania, napríklad v konkrétnom odvetví alebo organizácii.
 
-Motiváciou projektu je vytvoriť systém, ktorý:
-\begin{enumerate}[label=\arabic*.]
-  \item automaticky vyhľadá zručnosti relevantné pre názov pozície;
-  \item využije normalizovaný slovník ESCO namiesto voľného generovania názvov;
-  \item zoradí zručnosti tak, aby sa relevantné položky nachádzali na začiatku;
-  \item vyhodnotí rozdiel medzi základnou a kontextovou relevanciou
-  prostredníctvom graded rankingu;
-  \item bude reprodukovateľný a vyhodnotený na oficiálnom development formáte.
-\end{enumerate}
+\subsection{Ciele prvej etapy}
 
-Projekt skúma tieto výskumné otázky:
+Prvá etapa mala vytvoriť reprodukovateľný baseline a odpovedať na tieto
+výskumné otázky:
 \begin{description}
   \item[VO1:] Ako dobre dokážu predtrénované sentence-embedding modely
   vyhľadávať ESCO zručnosti pre názov pozície?
@@ -98,50 +105,107 @@ Projekt skúma tieto výskumné otázky:
   všeobecným embedding modelom?
   \item[VO3:] Pomáha pri reprezentácii zručnosti použiť všetky jej aliasy?
   \item[VO4:] Zlepšuje kontrastívny fine-tuning vybraných modelov retrieval?
-  \item[VO5:] Sú modely úspešnejšie pri rozlíšení relevantnej a irelevantnej
-  zručnosti než pri zoradení základných a kontextových zručností?
 \end{description}
 
+\subsection{Ciele druhej etapy a merateľné kritériá}
+\label{sec:goals2}
+
+Baseline z prvej etapy nemodeluje typ zručnosti explicitne: core a contextual
+sa rozlišujú iba nepriamo poradím. Druhá etapa preto pridáva explicitný
+klasifikátor typu zručnosti a reranking. Ciele sme stanovili pred
+experimentmi (\code{phase2-plan.md}) a vyhodnocujeme ich na testovacej
+polovici development dotazov, ktorá sa nepoužila na výber modelov ani
+parametrov:
+\begin{description}
+  \item[C1 -- klasifikácia:] klasifikátor typu zručnosti dosiahne na
+  kandidátoch JobBERT vyššie macro-F1 ako konštantná predikcia
+  \enquote{nerelevantná} a vyššie AUC rozlíšenia core voči contextual ako
+  samotné kosínové skóre JobBERT.
+  \item[C2 -- ranking:] reranking pomocou klasifikátora zvýši graded nDCG oproti
+  zero-shot JobBERT a rozdiel bude štatisticky významný (párový test cez
+  dotazy, \(p<0{,}05\) po Holmovej korekcii).
+  \item[C3 -- porovnanie klasifikátorov:] porovnáme MLP nad zmrazenými
+  embeddingmi a cross-encoder z hľadiska kvality.
+  \item[C4 -- správnosť a reprodukovateľnosť:] naše metriky sa zhodujú s
+  oficiálnym evaluačným skriptom TalentCLEF (rozdiel \(<10^{-4}\)) a hlavné
+  výsledky možno reprodukovať z čistého klonu repozitára podľa dokumentácie.
+\end{description}
+
+% ======================================================================
 \section{Súvisiaca práca}
+% ======================================================================
 
 \subsection{TalentCLEF a ESCO}
 
 TalentCLEF rozširuje klasické úlohy informačného vyhľadávania o doménu
-ľudského kapitálu a pracovných zručností. Prehľad súťaže opisuje spoločné
-úlohy, dáta a hodnotenie a zdôrazňuje potrebu normalizovaných znalostí o
-pracovných pozíciách a zručnostiach \parencite{gasco2026overview}.
-Špecifický prehľad Task B definuje párovanie názvov pozícií so zručnosťami a
-graded relevanciu, v ktorej sa rozlišujú základné a kontextové zručnosti
-\parencite{talentclef2026overviewb}.
+ľudského kapitálu a pracovných zručností \parencite{gasco2026overview}.
+Prehľad Task B definuje párovanie názvov pozícií so zručnosťami ako ranking
+nad ESCO zručnosťami s graded relevanciou: core zručnosti majú stupeň 2,
+contextual stupeň 1 a hlavnou metrikou je graded nDCG
+\parencite{talentclef2026overviewb}. ESCO je európska
+viacjazyčná klasifikácia zručností, kompetencií, kvalifikácií a povolaní;
+identifikátor ESCO spája synonymné pomenovania jednej zručnosti.
 
-ESCO predstavuje európsku viacjazyčnú klasifikáciu zručností, kompetencií,
-kvalifikácií a povolaní. V tomto projekte sa využívajú ESCO identifikátory a
-textové termíny zručností. Identifikátor umožňuje, aby sa synonymné alebo
-alternatívne pomenovania spájali s jednou normalizovanou položkou.
+Development qrels v ročníku 2026 neboli vytvorené pre všetky dvojice
+pozícia--zručnosť. Organizátori ohodnotili 750 najlepších kandidátov modelu
+JobBERT-v2 pre každý názov pozície spolu s hodnoteniami z ročníka 2025, a to
+pomocou LLM (gpt-5-mini) s písomnou rubrikou. Na vzorke 22 pozícií sa človek a
+LLM zhodli v rozlíšení core a contextual v \(76{,}9\,\%\) prípadov, čo
+zodpovedá Cohenovmu \(\kappa\approx0{,}54\)
+\parencite{talentclef2026overviewb}. Tieto vlastnosti dát
+majú priamy vplyv na interpretáciu našich výsledkov.
 
-\subsection{Prístupy účastníkov}
+\subsection{Výsledky účastníkov súťaže}
 
-Predchádzajúce riešenia v rámci TalentCLEF kombinujú lexikálne, neurónové a
-hybridné retrieval metódy. Práca MARSAD opisuje ESCO-aware hybridné
-vyhľadávanie, v ktorom sa kombinuje informácia zo štruktúry ESCO a textová
-podobnosť \parencite{IbrahimMARSADAT}. Tento smer je relevantný pre náš projekt,
-pretože ukazuje, že samotná povrchová podobnosť nemusí zachytiť vzťahy medzi
-pozíciami a zručnosťami.
+Tabuľka~\ref{tab:leaderboard} uvádza výsledky systémov z prehľadu Task B na
+oficiálnej testovacej množine (125 dotazov, z toho 117 hodnotených, 5\,358
+zručností). Najlepší systém dosiahol graded nDCG \(0{,}8068\), baseline
+organizátorov \(0{,}6204\). Všetky tri najlepšie systémy používajú po
+vyhľadávaní ďalší krok reranking -- naučený reranker alebo generatívny LLM
+\parencite{talentclef2026overviewb}. Naše výsledky sú merané na development
+množine (304 dotazov, 9\,052 zručností), preto nie sú s tabuľkou priamo
+porovnateľné; tabuľka slúži na zaradenie úrovne výsledkov.
 
-Tím ui-nlp používa bi-encoder retrieval a ensemble stratégie pre úlohy
-job-person a job-skill matching \parencite{LuthfiyyahuinlpAT}. Bi-encoder
-prístup je blízky nášmu pipeline: dotazy a kandidátne dokumenty sa kódujú
-samostatne a následne sa porovnávajú vo vektorovom priestore. Výhodou je
-škálovateľnosť na tisíce kandidátnych zručností; nevýhodou je, že samostatné
-embeddingy nemusia zachytiť všetky jemné interakcie medzi dvojicou textov.
+\begin{table}[ht]
+\centering
+\caption{Výsledky vybraných tímov na oficiálnej testovacej množine Task B \parencite{talentclef2026overviewb}.}
+\label{tab:leaderboard}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Tím} & \textbf{nDCG (graded)} & \textbf{nDCG (binary)} & \textbf{MAP} & \textbf{MRR} \\
+\midrule
+classum & 0.8068 & 0.8340 & 0.4197 & 0.9077 \\
+NightSun & 0.7913 & 0.8246 & 0.4089 & 0.8213 \\
+bipboopbipboop & 0.7793 & 0.8123 & 0.3889 & 0.8882 \\
+hr\_gradient & 0.7399 & 0.7746 & 0.3093 & 0.8052 \\
+Skillberg.app & 0.7088 & 0.7487 & 0.2736 & 0.6451 \\
+ui-nlp & 0.6821 & 0.7278 & 0.2366 & 0.6297 \\
+MARSAD & 0.6531 & 0.6950 & 0.1812 & 0.6508 \\
+Baseline organizátorov & 0.6204 & 0.6634 & 0.1471 & 0.5701 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Naše riešenie preto používa sentence embeddings ako transparentný a
-reprodukovateľný baseline. Rozširuje ho porovnaním doménového modelu
-JobBERT, všeobecných modelov a kontrastívneho fine-tuningu. Nejde o
-generovanie nových zručností: všetky výsledky sa vyberajú z poskytnutého
-ESCO-normalizovaného corpus.
+Z prehľadu vyplývajú tri zistenia dôležité pre náš návrh. Po prvé, väčšina
+tímov modelovala typ zručnosti iba poradím; samostatnú klasifikačnú hlavu nad
+spojenými embeddingmi pozície a zručnosti použil iba Skillberg.app. Po druhé,
+tréningové označenia ESCO zodpovedajú testovacím stupňom slabo: iba
+\(31{,}7\,\%\) tréningových párov \emph{essential} malo v testovacích dátach
+stupeň core. Po tretie, dva tímy, ktoré skúšali ťažké negatívne príklady pri
+fine-tuningu retrieveru, ich opustili, pretože najbližšie nepozitívne
+zručnosti sú v ESCO často takmer relevantné \parencite{talentclef2026overviewb}.
 
+Systém MARSAD kombinuje štruktúru ESCO s textovou podobnosťou a lexikálnym
+vyhľadávaním \parencite{IbrahimMARSADAT}; tím ui-nlp používa ensemble
+bi-encoderov \parencite{LuthfiyyahuinlpAT}. Náš prístup je blízky
+bi-encoderom \parencite{reimers2019sbert}: dotaz a zručnosť sa kódujú
+samostatne, čo umožňuje porovnať tisíce zručností. Cross-encoder číta dvojicu
+textov spolu a modeluje ich interakciu presnejšie, ale je pomalší, preto sa
+používa na reranking menšej množiny kandidátov \parencite{nogueira2019passage}.
+
+% ======================================================================
 \section{Dáta}
+% ======================================================================
 
 \subsection{Pôvod a formát}
 
@@ -156,11 +220,10 @@ V tejto práci používame nasledujúce pojmy:
   \code{job_id}; jeho textové pomenovanie je názov pozície.
   \item[Zručnosť (skill):] ESCO položka identifikovaná URI alebo \code{skill_id}.
   \item[Alias:] alternatívny textový názov tej istej ESCO zručnosti.
-  \item[Query:] názov pracovnej pozície, pre ktorú sa vyhľadávajú zručnosti.
-  \item[Corpus item:] kandidátna ESCO zručnosť, ktorú možno zaradiť do
+  \item[Dotaz (query):] názov pracovnej pozície, pre ktorú sa vyhľadávajú zručnosti.
+  \item[Kandidát (corpus item):] ESCO zručnosť, ktorú možno zaradiť do
   výsledného zoznamu.
-  \item[Qrel:] judgment vzťahu query--corpus item. Obsahuje query ID,
-  corpus ID a graded relevanciu.
+  \item[Qrel:] hodnotenie vzťahu dotaz--zručnosť so stupňom relevancie.
 \end{description}
 
 \begin{table}[ht]
@@ -172,258 +235,119 @@ V tejto práci používame nasledujúce pojmy:
 \textbf{Súbor} & \textbf{Počet} & \textbf{Význam} \\
 \midrule
 \code{training/job2skill.tsv} & 114\,699 & tréningové väzby povolanie--zručnosť \\
-\code{training/jobid2terms.json} & 3\,039 & top-level identifikátory povolaní \\
-\code{training/skillid2terms.json} & 13\,939 & top-level identifikátory zručností \\
-\code{validation/queries} & 304 & development query názvov pozícií \\
+\code{training/jobid2terms.json} & 3\,039 & identifikátory povolaní \\
+\code{training/skillid2terms.json} & 13\,939 & identifikátory zručností \\
+\code{validation/queries} & 304 & development dotazy \\
 \code{validation/corpus_elements} & 9\,052 & kandidátne ESCO zručnosti \\
-\code{validation/qrels.tsv} & 56\,418 & anotované query--skill judgments \\
-\code{processed/train.csv} & 164\,699 & páry po pridaní vzorkovaných negatívov \\
-\code{processed/test.csv} & 96\,418 & lokálny validation-derived súbor \\
+\code{validation/qrels.tsv} & 56\,418 & hodnotené dvojice dotaz--zručnosť \\
+\code{processed/train.csv} & 164\,699 & páry po pridaní náhodných negatívov (1. etapa) \\
+\code{processed/test.csv} & 96\,418 & lokálny súbor odvodený z development dát \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Počty v tabuľke predstavujú fyzické dátové záznamy. JSON súbory obsahujú
-3\,039, respektíve 13\,939 top-level identifikátorov; po spojení s
-tréningovým mappingom môže byť počet aktívne prepojených identifikátorov
-menší, čo však nie je alternatívna definícia počtov uvedených v tabuľke.
-Pri súboroch TSV \code{job2skill.tsv} a \code{qrels.tsv} nejde o riadok s
-hlavičkou. Pri spracovaní sa k pozitívnym riadkom pridajú textové názvy a
-následne sa do CSV doplnia syntetické negatívy. Preto má
-\code{processed/train.csv} \(114\,699+50\,000=164\,699\) dátových riadkov
-a \code{processed/test.csv} \(56\,418+40\,000=96\,418\) dátových riadkov;
-CSV hlavička sa do týchto počtov nezapočítava. Qrels explicitne obsahuje
-grade \(2\) pre core zručnosti a grade \(1\) pre contextual zručnosti.
-Kandidátne skills, ktoré v qrels chýbajú, dostávajú pri evaluácii grade \(0\).
-V qrels je 16\,161 záznamov grade \(2\) a 40\,257 záznamov grade \(1\).
+Qrels obsahuje stupeň \(2\) pre 16\,161 core a stupeň \(1\) pre 40\,257
+contextual dvojíc; kandidáti, ktorí v qrels chýbajú, dostávajú pri evaluácii
+stupeň \(0\). Na jeden development dotaz pripadá v priemere 186 relevantných
+zručností, kým tréningové povolanie má v priemere iba 38 väzieb. Súbory
+\code{processed/train.csv} a \code{processed/test.csv} obsahujú navyše
+50\,000, respektíve 40\,000 náhodných negatívnych párov; \code{test.csv} nie je
+skrytý oficiálny test súťaže.
 
-\subsection{Licencia a redistribúcia}
+% ======================================================================
+\section{Prvá etapa: baseline}
+% ======================================================================
 
-V pracovnom priestore nie je pri dátových súboroch priložený samostatný
-licenčný súbor, ktorý by udeľoval všeobecné právo na redistribúciu. Dáta preto
-neinterpretujeme ako voľne redistribuovateľný dataset. Použitie ESCO údajov a
-materiálov TalentCLEF musí rešpektovať podmienky organizátorov, podmienky
-zdroja ESCO a prípadné podmienky konkrétneho kurzu alebo súťaže. Táto správa
-opisuje lokálny experiment; pred zverejnením dát alebo modelových artefaktov
-je potrebné overiť aktuálne licenčné a redistribučné pravidlá.
+\subsection{Predspracovanie a negatívne páry}
 
-\section{Predspracovanie dát}
+Notebook \code{data_processing.ipynb} načíta väzby \code{job2skill.tsv} a
+mapovania identifikátorov na termíny; ako názov pozície a zručnosti sa použije
+prvý termín. Pôvodné označenia sa mapujú na \code{essential}\(\to2\),
+\code{optional}\(\to1\). Keďže tréningové dáta obsahujú iba pozitívne väzby,
+notebook vytvorí 50\,000 náhodných dvojíc povolanie--zručnosť, ktoré nie sú v
+známych väzbách, s označením \(0\) (seed \(42\)). Ide o predpokladané, nie
+overené negatívy.
 
-Implementácia predspracovania je v notebooku
-\code{data_processing.ipynb}. Na začiatku sa načíta \code{job2skill.tsv},
-mapovanie \code{jobid2terms.json} a mapovanie
-\code{skillid2terms.json}. Z každého zoznamu termínov sa pre lokálny
-spracovaný súbor vyberie prvý termín ako \code{job_name}, respektíve
-\code{skill_name}. Následne sa obe mapovania spoja s tabuľkou väzieb podľa
-identifikátorov.
+\subsection{Ranking pipeline a porovnávané modely}
 
-Pôvodné označenia tréningových väzieb sú:
-\begin{center}
-\begin{tabular}{lll}
-\toprule
-\textbf{Pôvodné označenie} & \textbf{Číselný label} & \textbf{Interpretácia} \\
-\midrule
-\code{essential} & 2 & základná zručnosť \\
-\code{optional} & 1 & kontextová/voliteľná zručnosť \\
-\code{irrelevant} & 0 & irelevantná dvojica \\
-\bottomrule
-\end{tabular}
-\end{center}
+Pre každý z 304 development dotazov sa zakóduje názov pozície a všetky
+kandidátne zručnosti, vypočíta sa kosínová podobnosť normalizovaných
+embeddingov a zoradí sa všetkých 9\,052 kandidátov. Notebook
+\code{04_five_model_comparison.ipynb} porovnáva päť modelov:
+\model{all-MiniLM-L6-v2} \parencite{wang2020minilm},
+\model{all-mpnet-base-v2} \parencite{song2020mpnet},
+\model{TechWolf/JobBERT-v2} \parencite{decorte2021jobbert},
+\model{BAAI/bge-base-en-v1.5} \parencite{xiao2023cpack} a
+\model{intfloat/e5-base-v2} \parencite{wang2022e5}.
+Pre každú zručnosť sa testujú tri reprezentácie aliasov: \emph{first} (prvý
+alias), \emph{mean} (priemer normalizovaných embeddingov všetkých aliasov) a
+\emph{max} (maximum podobnosti cez aliasy). Notebook 05 zvolil stratégiu
+\emph{mean} podľa priemerného graded nDCG cez päť modelov (\(0{,}6526\) oproti
+\(0{,}6502\) pre \emph{first} a \(0{,}6426\) pre \emph{max}) a na fine-tuning
+vybral JobBERT, E5 a MPNet.
 
-\subsection{Vzorkovanie negatívnych párov}
+Notebook \code{06_finetune_selected_models.ipynb} fine-tunuje tieto modely s
+\texttt{MultipleNegatives\allowbreak RankingLoss} na
+pozitívnych pároch (stupne \(1\) a \(2\) spolu). Notebook 07 porovnáva osem
+výsledných systémov a vytvára metriky po jednotlivých pozíciách.
 
-Tréningové mapovanie obsahuje iba známe pozitívne väzby, preto notebook
-vytvára 50\,000 negatívnych párov. Náhodne sa vyberajú povolania a zručnosti
-zo zoznamov identifikátorov. Dvojica sa prijme iba vtedy, ak sa nenachádza v
-množine známych pozitívnych dvojíc. Proces opakuje bloky 1\,000 náhodných
-výberov, až kým nevznikne 50\,000 unikátnych kandidátov. Seed je nastavený
-na hodnotu \(42\) v súbore \code{config.py}. Páry sa následne spoja s textami
-a dostanú label \(0\).
+V prvej etape sa stratégia aliasov aj modely na fine-tuning vyberali podľa
+výsledkov na tých istých 304 development dotazoch, na ktorých sa reportujú
+výsledky. Výsledky prvej etapy preto nie sú úplne nezávislé od výberu a môžu
+byť mierne optimistické. Druhá etapa tento problém rieši oddelením dotazov na
+ladiacu a testovaciu časť.
 
-Takto vytvorené negatívy sú \emph{assumed negatives}: ide o dvojice, ktoré
-nie sú v poskytnutom mappingu, nie o manuálne overené negatívne anotácie.
-Neprítomnosť väzby preto nemusí znamenať, že zručnosť je v realite pre dané
-povolanie nesprávna. Toto obmedzenie je dôležité pri interpretácii modelov,
-ktoré by tieto negatívy používali ako učebné príklady.
+% ======================================================================
+\section{Metriky}
+% ======================================================================
 
-Pre validation-derived \code{test.csv} sa rovnakým postupom pridá 40\,000
-náhodných negatívnych párov k oficiálnym qrels z development časti. Tento
-lokálny súbor nie je skrytý oficiálny test súťaže a nepoužíva sa ako hlavný
-ranking benchmark. Hlavné experimenty pracujú priamo s 304 development
-queries, úplným corpusom 9\,052 skills a qrels.
-
-\section{Finálna metodika a experimentálny pipeline}
-
-\subsection{Spoločný ranking pipeline}
-
-Finálny experimentálny pipeline je implementovaný v tomto poradí:
-\begin{enumerate}
-  \item \code{data_processing.ipynb}: príprava tréningových a
-  validation-derived tabuliek;
-  \item \code{04_five_model_comparison.ipynb}: porovnanie piatich modelov
-  a troch aliasových stratégií;
-  \item \code{05_locked_model_comparison.ipynb}: uzamknutie mean
-  reprezentácie a výber modelov na fine-tuning;
-  \item \code{06_finetune_selected_models.ipynb}: fine-tuning JobBERT,
-  E5 a MPNet;
-  \item \code{07_final_comparison_and_error_analysis.ipynb}: finálne
-  porovnanie a error analysis.
-\end{enumerate}
-
-Spoločný ranking postup v notebookoch 04--07 pozostáva z týchto krokov:
-\begin{enumerate}
-  \item načítanie development queries, corpus elements a qrels;
-  \item zakódovanie názvov pozícií a textov skill aliasov sentence-embedding
-  modelom;
-  \item vytvorenie reprezentácie každej skill;
-  \item výpočet kosínovej podobnosti medzi query embeddingom a každou
-  kandidátnou skill;
-  \item zoradenie všetkých 9\,052 kandidátov pre každú z 304 pozícií;
-  \item porovnanie výsledného poradia s qrels.
-\end{enumerate}
-
-Embeddings sa normalizujú, takže kosínová podobnosť je v implementácii
-ekvivalentná skalárnemu súčinu. Modely neprodukujú nové názvy skills; skóre
-určuje iba poradie položiek v poskytnutom gazetteer.
-
-\subsection{Porovnávané modely}
-
-Notebook \code{04_five_model_comparison.ipynb} porovnáva:
-\begin{itemize}
-  \item \model{all-MiniLM-L6-v2};
-  \item \model{all-mpnet-base-v2};
-  \item \model{TechWolf/JobBERT-v2};
-  \item \model{BAAI/bge-base-en-v1.5};
-  \item \model{intfloat/e5-base-v2}.
-\end{itemize}
-
-Pre každú zručnosť sa testujú tri reprezentácie:
-\begin{description}
-  \item[first:] použije sa iba prvý alias;
-  \item[mean:] embeddingy všetkých aliasov sa spriemerujú a výsledný vektor
-  sa znovu normalizuje;
-  \item[max:] skóre zručnosti je maximum kosínovej podobnosti cez všetky
-  jej aliasy.
-\end{description}
-
-Notebook 05 následne \emph{uzamkne} globálnu stratégiu aliasov. Kritériom je
-priemerný graded nDCG cez všetkých päť modelov; pri zhode sa použije MAP.
-Výsledkom je stratégia \code{mean}: \(0{,}6526\) oproti \(0{,}6502\) pre
-\code{first} a \(0{,}6426\) pre \code{max}. Na základe poradia modelov pri
-uzamknutej reprezentácii sa na fine-tuning vyberú JobBERT, E5 a MPNet.
-
-\paragraph{Rozsah implementovanej úlohy.}
-Projekt implementuje retrieval s graded relevanciou, nie samostatný
-trojtriedny klasifikátor. Grade \(2\) označuje core/essential skill, grade
-\(1\) contextual/optional skill a kandidát bez záznamu v qrels dostáva pri
-evaluácii grade \(0\). Fine-tuning používa labels \(1\) a \(2\) ako pozitívne
-páry. Rozlíšenie core a contextual sa preto vyhodnocuje nepriamo poradím
-prostredníctvom graded nDCG. Samostatná classification head, ktorá by
-predikovala core, contextual, complementary alebo transversal triedu,
-implementovaná nie je. Širšie termíny complementary a transversal sa v tomto
-projekte nepoužívajú ako samostatné labely.
-
-\subsection{Reprodukovateľnosť experimentálneho pipeline}
-
-Projekt poskytuje zdokumentovaný a reprodukovateľný experimentálny postup.
-Presná numerická reprodukcia však nemusí byť za každých okolností identická
-v dôsledku verzií softvéru, použitého hardvéru, konfigurácie CUDA,
-nondeterministického tréningu a opätovného sťahovania modelov. Lokálne
-fine-tuned checkpointy nie sú súčasťou repozitára. Experimenty používajú
-\code{RANDOM_SEED = 42}. Závislosti sú uvedené v
-\code{requirements.txt}: \code{pandas}, \code{numpy}, \code{scikit-learn},
-\code{sentence-transformers}, \code{jupyter}, \code{datasets},
-\code{accelerate} a \code{matplotlib}; ich verzie však nie sú úplne
-pripnuté. Predtrénované modely sa pri prvom spustení načítajú z Hugging Face.
-Notebooky je potrebné spúšťať z koreňa repozitára, aby relatívne cesty k
-dátam fungovali.
-
-\section{Metriky a experimentálne nastavenie}
-
-\subsection{Metriky}
-
-Implementácia metrík je v súbore \code{ranking_metrics.py}. Pre každý query
-sa najprv vytvorí stabilné poradie podľa klesajúceho skóre. Stabilné triedenie
-zabezpečuje deterministické správanie pri zhodných skóre.
+Implementácia metrík je v súbore \code{ranking_metrics.py}. Pre každý dotaz
+sa vytvorí stabilné poradie všetkých 9\,052 kandidátov podľa klesajúceho
+skóre.
 
 \paragraph{Graded nDCG.}
-Hlavná metrika \emph{graded nDCG} používa zisky \(2\) pre základné a \(1\)
-pre kontextové zručnosti. Diskontovanie podľa pozície znamená, že relevantná
-zručnosť na začiatku zoznamu je cennejšia než rovnaká zručnosť na jeho konci:
+Hlavná metrika používa zisky \(2\) pre core a \(1\) pre contextual zručnosti:
 \[
 DCG = \sum_{i=1}^{n}\frac{rel_i}{\log_2(i+1)},\qquad
 nDCG = \frac{DCG}{IDCG}.
 \]
-Táto metrika je vhodná, pretože zohľadňuje retrieval aj rozdiel medzi
-core a contextual.
+nDCG sa počíta cez celé poradie bez orezania, rovnako ako v oficiálnej
+evaluácii. Dôsledkom je vysoká spodná hranica: aj náhodné poradie dosahuje
+graded nDCG približne \(0{,}44\) (tabuľka~\ref{tab:results1}), preto absolútne
+rozdiely v nDCG pôsobia menšie, než je skutočný rozdiel v kvalite poradia.
 
-\paragraph{Binary nDCG a MAP.}
-Pri binárnych metrikách sa labels \(1\) a \(2\) zlúčia do hodnoty relevantné.
-MAP meria, ako kompaktne sú všetky relevantné položky umiestnené v poradí,
-nie iba prvá nájdená položka. Binary nDCG a MAP preto hodnotia schopnosť
-odfiltrovať irelevantné zručnosti.
+\paragraph{Binary nDCG, MAP, MRR a Precision@K.}
+Pri binárnych metrikách sa stupne \(1\) a \(2\) považujú za relevantné. MAP
+meria kvalitu poradia celej množiny relevantných zručností, MRR pozíciu prvej
+relevantnej zručnosti a Precision@K podiel relevantných zručností medzi
+prvými \(K\) položkami.
 
-\paragraph{MRR a Precision@K.}
-MRR používa recipročnú pozíciu prvej relevantnej zručnosti. Precision@1,
-Precision@5 a Precision@10 merajú priemerný podiel relevantných zručností
-v horných \(K\) pozíciách. Sú praktické pre používateľské rozhrania, ktoré
-zobrazujú krátky zoznam odporúčaní.
+\paragraph{Zhoda s oficiálnou evaluáciou.}
+Notebook \code{12_official_evaluation_check.ipynb} zapíše poradia troch
+systémov (baseline a oba rerankery druhej etapy) vo formáte TREC a vyhodnotí
+ich oficiálnym skriptom TalentCLEF 2026. Všetkých 18
+porovnaní (3 systémy \(\times\) 6 metrík) sa zhoduje s našou implementáciou;
+najväčší rozdiel je \(5{,}1\cdot10^{-5}\), čo zodpovedá zaokrúhleniu výstupu
+oficiálneho skriptu na štyri desatinné miesta. Oficiálne \enquote{graded}
+MAP a MRR sú zhodné s binárnymi hodnotami.
 
-Žiadna z týchto metrík sama osebe nie je klasická presnosť
-trojtriedneho klasifikátora. V tomto projekte model produkuje rankingové
-skóre a graded nDCG zachytáva rozdiel core--contextual nepriamo cez poradie.
-
-\subsection{Experimentálny protokol}
-
-Po výbere mean alias reprezentácie sa v notebooku
-\code{06_finetune_selected_models.ipynb} fine-tunujú tri vybrané modely.
-Použijú sa iba pozitívne páry s \code{label > 0}; labels \(1\) a \(2\) sú
-teda počas fine-tuningu považované za rovnocenné pozitívne páry. Nastavenia
-experimentu sú:
-\begin{center}
-\begin{tabular}{ll}
-\toprule
-Loss & \code{MultipleNegativesRankingLoss} \\
-Počet epoch & 2 \\
-Batch size & 128 \\
-Learning rate & \(2\cdot10^{-5}\) \\
-Seed & 42 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Pri tomto loss je správna skill partnerom názvu pozície a ostatné skills z
-batchu slúžia ako in-batch negatives. Sampler
-\code{NO_DUPLICATES} odstraňuje presné opakovanie textov v batchi, ale
-neodstraňuje sémanticky podobné false negatives. Keďže jedna skill môže byť
-relevantná pre viac súvisiacich pozícií, ide o dôležité obmedzenie.
-Tréningový dataset používa stĺpce \code{anchor} a \code{positive}; tieto
-stĺpce sú v konfigurácii Sentence Transformers odovzdané priamo do
-zodpovedajúcich rout modelu JobBERT. 
-
-Rozdelenie internej validácie sa robí na úrovni názvu pozície, nie náhodným
-rozdelením jednotlivých riadkov. Tak sa znižuje riziko, že sa rovnaká
-pozícia objaví v tréningu aj internej validácii. Finálna evaluácia sa však
-vykonáva jednotným protokolom na celom development sete v notebooku
-\code{07_final_comparison_and_error_analysis.ipynb}.
-
-Notebook 07 porovnáva osem systémov: päť zero-shot systémov a tri
-fine-tunované systémy. Okrem agregovaných metrík vytvára výsledky po
-jednotlivých pozíciách pre všetkých 304 queries, súbor s najťažšími
-pozíciami a AUC analýzu rozlíšenia relevantných položiek a core položiek.
-
-\section{Výsledky}
+% ======================================================================
+\section{Výsledky prvej etapy}
+% ======================================================================
 
 \begin{table}[ht]
 \centering
-\caption{Hlavné výsledky na development sete; vyššia hodnota je lepšia.}
-\label{tab:results}
+\caption{Výsledky prvej etapy na všetkých 304 development dotazoch; vyššia
+hodnota je lepšia. TF-IDF, popularita zručnosti a náhodné poradie (priemer
+20 seedov) sú jednoduché referenčné systémy.}
+\label{tab:results1}
+\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrrrrr}
 \toprule
 \textbf{Fáza} & \textbf{Model} & \textbf{nDCG} & \textbf{MAP} &
 \textbf{MRR} & \textbf{P@1} & \textbf{P@5} & \textbf{P@10}\\
 \midrule
-Zero-shot & JobBERT & 0.7381 & 0.3416 & 0.7886 & 0.6480 & 0.5625 & 0.5178\\
+Zero-shot & JobBERT & \textbf{0.7381} & \textbf{0.3416} & 0.7886 & 0.6480 & 0.5625 & 0.5178\\
 Fine-tuned & JobBERT & 0.7319 & 0.3258 & \textbf{0.7997} & \textbf{0.6678} & \textbf{0.5882} & \textbf{0.5507}\\
 Fine-tuned & E5 & 0.7040 & 0.2694 & 0.7243 & 0.5658 & 0.5138 & 0.5039\\
 Fine-tuned & MPNet & 0.6981 & 0.2602 & 0.7071 & 0.5625 & 0.5033 & 0.4766\\
@@ -431,110 +355,458 @@ Zero-shot & E5 & 0.6401 & 0.1642 & 0.6958 & 0.5428 & 0.4507 & 0.4168\\
 Zero-shot & MPNet & 0.6327 & 0.1612 & 0.6302 & 0.4539 & 0.3980 & 0.3711\\
 Zero-shot & BGE & 0.6309 & 0.1555 & 0.6340 & 0.4441 & 0.4138 & 0.3737\\
 Zero-shot & MiniLM & 0.6213 & 0.1476 & 0.6348 & 0.4704 & 0.3836 & 0.3655\\
+\midrule
+Referencia & TF-IDF (lexikálna) & 0.5033 & 0.0521 & 0.4727 & 0.3257 & 0.2447 & 0.2322\\
+Referencia & Popularita zručnosti & 0.4879 & 0.0357 & 0.2276 & 0.0461 & 0.1197 & 0.0931\\
+Referencia & Náhodné poradie & 0.4445 & 0.0214 & 0.0803 & 0.0196 & 0.0211 & 0.0206\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Ako autoritatívny zdroj agregovaných výsledkov používame súbor
-\code{results/final_system_comparison.csv}, ktorý vznikol vo finálnom
-porovnávacom notebooku. V tabuľke je preto pre zero-shot JobBERT uvedené
-\(MRR=0{,}7886\). Samostatný export error analysis dopočítava metriky z
-per-job tabuliek a uvádza približne \(0{,}7903\); tento rozdiel je dôsledkom
-odlišného zdroja agregácie, nie zmeny modelu. Fine-tuned JobBERT má v oboch
-výstupoch \(MRR=0{,}7997\). Pre porovnateľnosť sú všetky čísla v tabuľke
-prebraté z jedného autoritatívneho CSV.
+Tabuľka~\ref{tab:results1} sumarizuje výsledky prvej etapy. Všetky embedding
+modely sú výrazne lepšie ako jednoduché referenčné systémy: náhodné poradie
+dosahuje MAP \(0{,}021\), poradie podľa popularity zručnosti v tréningových
+dátach (rovnaké pre každú pozíciu) \(0{,}036\) a lexikálna podobnosť TF-IDF
+medzi názvom pozície a aliasmi zručnosti \(0{,}052\), kým zero-shot JobBERT
+\(0{,}342\). TF-IDF má pomerne vysoké MRR (\(0{,}473\)): zhoda slov často nájde
+jednu relevantnú zručnosť, ale nedokáže zoradiť celú množinu. Doménový JobBERT
+bez fine-tuningu dosahuje najlepší graded nDCG a MAP (VO1, VO2); reprezentácia
+\emph{mean} je mierne lepšia ako \emph{first} a \emph{max} (VO3). Fine-tuned
+JobBERT má lepšie MRR a Precision@K, ale nižší graded nDCG, teda častejšie
+umiestni relevantnú zručnosť úplne na začiatok, hoci celé poradie je slabšie.
+Párový bootstrap cez dotazy ukazuje, že pokles graded nDCG po fine-tuningu
+JobBERT je malý, ale štatisticky významný (\(-0{,}006\), 95\,\% interval
+\([-0{,}010;\,-0{,}002]\), \(p=0{,}003\) na všetkých 304 dotazoch).
 
-JobBERT bez fine-tuningu dosahuje najlepší graded nDCG a MAP. Tento výsledok
-je konzistentný s možným prínosom doménovej špecializácie v tejto úlohe,
-nepredstavuje však test štatistickej významnosti. Fine-tuning E5 zvyšuje
-nDCG z \(0{,}6401\)
-na \(0{,}7040\) a MPNet z \(0{,}6327\) na \(0{,}6981\). Pri JobBERT sa
-celkový graded nDCG mierne zníži, ale zlepší sa MRR a všetky sledované
-Precision@K. To znamená, že fine-tuned JobBERT častejšie umiestni relevantnú
-zručnosť úplne na začiatok, hoci celé graded poradie je podľa nDCG o niečo
-slabšie. Podľa tejto konfigurácie teda fine-tuning zlepšil reportované
-retrieval metriky pre E5 a MPNet a top-k metriky pre JobBERT, zatiaľ čo
-zero-shot JobBERT zostal najsilnejší podľa graded nDCG. Štatistické testy
-významnosti neboli vykonané.
+Aby výber nebol ovplyvnený dotazmi, na ktorých sa reportuje, zopakovali sme
+ho na rozdelení development dotazov na \emph{tune} a \emph{test}
+(sekcia~\ref{sec:protocol}). Poradie zero-shot modelov je na oboch polovičkách
+rovnaké (JobBERT, E5, MPNet, BGE, MiniLM) a priemerne cez päť modelov je
+stratégia \emph{mean} najlepšia na \emph{tune} aj na \emph{test}, takže voľby prvej
+etapy sa potvrdili aj na nezávislých dotazoch.
 
-Notebook 07 uvádza aj AUC výsledky. Zero-shot JobBERT dosahuje približne
-\(0{,}9596\) pre rozlíšenie relevantných a irelevantných zručností a
-\(0{,}9585\) pre preferenciu core voči contextual. Fine-tuned JobBERT
-dosahuje \(0{,}9420\), respektíve \(0{,}9483\). Tieto výsledky podporujú
-hlavný záver pre dostupné qrels: modely dobre oddeľujú posudzované relevantné
-skills od nepozitívnych alebo nehodnotených kandidátov. Tieto hodnoty však
-nie sú dôkazom, že každý kandidát bez qrels je skutočne irelevantný, a AUC
-nie je presnosť trojtriedneho klasifikátora. Rozdiel medzi core a contextual
-je jemnejší a v tomto projekte sa nepredikuje samostatnou classification head.
+\paragraph{Vplyv fine-tuningu pri E5 (VO4).}
+Pri E5 sa v prvej etape medzi zero-shot a fine-tunovaným modelom zmenil nielen
+fine-tuning, ale aj vstupný text: zero-shot E5 používal odporúčané prefixy
+\code{query:} a \code{passage:}, fine-tunovaný model nie. Rozdiel \(0{,}6401\to
+0{,}7040\) preto nemožno pripísať iba fine-tuningu. Doplnili sme zero-shot E5
+bez prefixov, takže sa líši iba fine-tuning: graded nDCG \(0{,}6355\) oproti
+\(0{,}7040\) po fine-tuningu, teda zlepšenie \(+0{,}068\) (95\,\% interval
+\([0{,}063;\,0{,}074]\), \(p<0{,}001\)). Prefixy zero-shot E5 mierne pomáhali
+(\(0{,}6401\) oproti \(0{,}6355\)), takže pôvodné porovnanie účinok
+fine-tuningu skôr podhodnocovalo. Pri MPNet sa prefixy nepoužívajú; rozdiel
+\(0{,}6327\to0{,}6981\) (\(+0{,}065\), \(p<0{,}001\)) teda zodpovedá
+fine-tuningu. Fine-tuning tak výrazne zlepšuje všeobecné modely, ale nie
+doménový JobBERT (VO4).
 
-\section{Možné rozšírenia}
+\paragraph{AUC: core voči ostatným, nie core voči contextual.}
+Notebook 07 počítal pre každú pozíciu dve AUC. Prvé meria oddelenie relevantných
+zručností od ostatných kandidátov (zero-shot JobBERT \(0{,}960\),
+fine-tuned \(0{,}942\)). Druhé AUC, v správe prvej etapy chybne opísané ako
+preferencia core voči contextual, v skutočnosti porovnáva core zručnosti so
+\emph{všetkými} ostatnými kandidátmi vrátane nerelevantných (\(0{,}959\),
+respektíve \(0{,}948\)). Keďže nerelevantných kandidátov je väčšina, toto
+číslo meria najmä relevanciu, nie rozlíšenie core a contextual. Správne AUC
+core voči contextual (iba medzi relevantnými zručnosťami) je pre zero-shot
+JobBERT len \(0{,}574\) (priemer cez 304 dotazov) a pre ostatné zero-shot
+modely \(0{,}574\)--\(0{,}600\); medzi 1\,000 kandidátmi na testovacích
+dotazoch je to \(0{,}577\) (sekcia~\ref{sec:res2}). Kosínové skóre teda core a
+contextual takmer nerozlišuje. Toto zistenie motivuje druhú etapu.
 
-Nasledujúce návrhy nie sú súčasťou implementovaného pipeline:
+% ======================================================================
+\section{Druhá etapa: klasifikácia typu zručnosti a reranking}
+% ======================================================================
+
+Druhá etapa zachováva zero-shot JobBERT ako retriever a pridáva dva kroky:
+klasifikátor odhadne pre každého kandidáta pravdepodobnosti tried
+\(P(0)\), \(P(1)\), \(P(2)\) (nerelevantná, contextual, core) a reranker tieto
+pravdepodobnosti skombinuje so skóre JobBERT. Implementácia je v notebookoch
+08--12; spoločné načítanie dát je v module \code{phase2_data.py}.
+
+\begin{center}
+\small
+\begin{tabular}{c}
+názov pozície \(\to\) JobBERT (všetkých 9\,052 zručností) \(\to\) top-\(K\)
+kandidáti \\
+\(\to\) klasifikátor \(P(0),P(1),P(2)\) \(\to\) reranking \(\to\) finálne
+poradie všetkých zručností
+\end{tabular}
+\end{center}
+
+\subsection{Kandidáti a výber veľkosti \texorpdfstring{\(K\)}{K}}
+
+Klasifikátor posudzuje iba kandidátov, ktorých retriever zaradí medzi prvých
+\(K\); relevantná zručnosť mimo tejto množiny sa rerankingom nedá zlepšiť.
+Notebook \code{08_candidate_recall_and_pools.ipynb} meria, aký podiel
+relevantných zručností JobBERT zaradí medzi prvých \(K\)
+(tabuľka~\ref{tab:recall}). Keďže dotaz má v priemere 186 relevantných
+zručností, recall pri malom \(K\) je zhora obmedzený aj pri dokonalom poradí
+(pri \(K=100\) najviac \(0{,}53\)); preto uvádzame aj tento strop.
+
+\begin{table}[ht]
+\centering
+\caption{Podiel relevantných zručností medzi prvými \(K\) kandidátmi
+(všetkých 304 dotazov), strop pri dokonalom poradí a počet dvojíc, ktoré musí
+klasifikátor posúdiť.}
+\label{tab:recall}
+\begin{tabular}{rrrrr}
+\toprule
+\(K\) & \textbf{Zero-shot JobBERT} & \textbf{Fine-tuned JobBERT} & \textbf{Strop} & \textbf{Dvojice} \\
+\midrule
+100 & 0.221 & 0.234 & 0.531 & 30\,400 \\
+200 & 0.390 & 0.386 & 0.890 & 60\,800 \\
+500 & 0.730 & 0.645 & 1.000 & 152\,000 \\
+1\,000 & 0.921 & 0.819 & 1.000 & 304\,000 \\
+2\,000 & 0.969 & 0.936 & 1.000 & 608\,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Zvolili sme \(K=1\,000\) (92\,\% relevantných zručností pri únosnom počte
+dvojíc pre cross-encoder); hodnoty \(K=500\) a \(K=1\,000\) sa porovnávajú pri
+ladení rerankingu. Zero-shot JobBERT si pri veľkom \(K\) zachová viac
+relevantných zručností ako fine-tunovaný model, preto ho používame ako
+retriever aj ako baseline druhej etapy.
+
+\subsection{Trénovacie dáta klasifikátorov}
+
+Náhodné negatívy z prvej etapy (napr. zdravotná sestra a zváranie) sú oveľa
+ľahšie ako kandidáti, ktorých klasifikátor posudzuje po vyhľadávaní. Notebook
+08 preto vytvára trénovacie dáta rovnakým spôsobom ako pri evaluácii: pre
+každé tréningové povolanie sa vezme 1\,000 najlepších kandidátov JobBERT spomedzi
+13\,939 tréningových zručností a označia sa podľa \code{job2skill.tsv}
+(\(2\) essential, \(1\) optional, \(0\) neuvedená -- ťažký negatív).
+Odstránili sme 12 tréningových povolaní, ktorých niektorý názov sa zhoduje s
+development dotazom (napr. \emph{database administrator} a dotaz \emph{DBA}),
+aby nedošlo k úniku dát. Zostáva 2\,999 povolaní (2\,999\,000 dvojíc), z toho
+149 povolaní (5\,\%) tvorí validačnú časť na výber hyperparametrov. Dáta sú
+silne nevyvážené: iba \(2{,}5\,\%\) dvojíc je relevantných, kým medzi
+development kandidátmi je to \(17\,\%\).
+
+\subsection{Protokol: ladiaca a testovacia časť}
+\label{sec:protocol}
+
+304 development dotazov sme raz náhodne (seed \(42\)) rozdelili na dve
+polovice po 152 dotazoch: \emph{tune} a \emph{test}. Klasifikátory sa trénujú
+iba na tréningových povolaniach a vyberajú podľa ich validačnej časti;
+rozhodovacie prahy, váha rerankingu a \(K\) sa ladia iba na \emph{tune};
+všetky výsledky druhej etapy sa reportujú na \emph{test}, kde sa vyhodnocuje
+aj baseline. Development označenia sa nikdy nepoužijú na trénovanie.
+
+\subsection{MLP nad zmrazenými embeddingmi}
+
+Notebook \code{09_mlp_classifier.ipynb} trénuje viacvrstvový perceptrón nad
+embeddingmi zero-shot JobBERT, ktoré sa netrénujú. Pre embedding pozície
+\(u\) a zručnosti \(v\) je vstupom vektor
+\([u,\ v,\ u\odot v,\ |u-v|,\ \cos(u,v)]\) a model má jednu skrytú vrstvu
+(ReLU, dropout) a trojtriedny výstup. Ako jednoduchý referenčný model slúži
+multinomiálna logistická regresia na rovnakých príznakoch. Mriežka
+hyperparametrov sa vyberá podľa
+validačnej log-loss s early stoppingom. Vybraný model má skrytú vrstvu 512,
+dropout 0{,}3 a nepoužíva váhy tried; všetky konfigurácie s váhami tried mali
+horšiu validačnú log-loss aj macro-F1.
+
+\subsection{Cross-encoder}
+
+Notebook \code{10_cross_encoder_classifier.ipynb} fine-tunuje model
+\model{TechWolf/JobBERT-v2} s klasifikačnou hlavou (\code{AutoModelForSequenceClassification},
+3 triedy), ktorý číta dvojicu \enquote{názov pozície [SEP] názov zručnosti}
+spolu \parencite{nogueira2019passage}. Tréning celej množiny 2,85 milióna
+dvojíc by bol príliš pomalý, preto sa používa podvzorka do 300\,000 dvojíc:
+50\,000 náhodných pozitívnych dvojíc (71\,\% všetkých) a 250\,000 ťažkých
+negatívov (päť na každú pozitívnu). Zmenu apriórneho rozdelenia tried pri
+podvzorkovaní koriguje posun logitov, aby boli pravdepodobnosti porovnateľné s
+MLP. Mriežka troch hodnôt learning rate (\(10^{-5}\), \(2\cdot10^{-5}\),
+\(4\cdot10^{-5}\)) s váhami tried a bez nich, najviac tri epochy, sa vyhodnocuje
+podľa validačnej log-loss. Vybraná konfigurácia má learning rate
+\(4\cdot10^{-5}\), nepoužíva váhy tried a najlepšia je po druhej epoche
+(validačná log-loss \(0{,}0827\) oproti \(0{,}0868\) pri MLP); tretia epocha vo
+všetkých konfiguráciách validačnú log-loss zhoršila.
+
+\subsection{Rozhodovacie prahy}
+
+Klasifikátory sa učia na dátach s \(2{,}5\,\%\) relevantných dvojíc, kým na
+development kandidátoch je relevantných \(17\,\%\). Pri predikcii triedy s
+najvyššou pravdepodobnosťou (argmax) preto takmer všetky dvojice dostanú
+triedu \(0\). Používame dvojkrokové pravidlo s prahmi naladenými na
+\emph{tune} podľa macro-F1: dvojica je relevantná, ak
+\(P(1)+P(2)\ge t_{rel}\), a relevantná dvojica je core, ak
+\(P(2)/(P(1)+P(2))\ge t_{type}\). Prahy menia iba rozhodnutia, nie poradie.
+
+\subsection{Reranking a filtrovanie}
+
+Reranker kombinuje skóre JobBERT s očakávaným stupňom relevancie, ktorý
+priamo zodpovedá ziskom graded nDCG:
+\[
+E[\text{stupeň}] = P(1) + 2\,P(2),\qquad
+s = \alpha\cdot\cos(u,v) + (1-\alpha)\cdot E[\text{stupeň}].
+\]
+Preusporiada sa iba prvých \(K\) kandidátov; ostatné zručnosti zostávajú pod
+nimi v poradí JobBERT. Pri \(\alpha=1\) vznikne presne poradie baseline. Ako
+alternatívu skúmame \emph{filtrovanie}: kandidáti s nízkou
+\(1-P(0)\) sa presunú za ostatných kandidátov (systém musí zoradiť všetky
+zručnosti, preto ide o odsunutie, nie odstránenie). Parametre \(\alpha\in
+\{0;0{,}05;\dots;1\}\), \(K\in\{500;1\,000\}\) a podiel odsunutých kandidátov
+sa ladia na \emph{tune} podľa graded nDCG.
+
+\subsection{Štatistické vyhodnotenie}
+
+Rozdiely oproti baseline testujeme párovým bootstrapom cez testovacie dotazy
+(10\,000 opakovaní, 95\,\% interval spoľahlivosti) a párovým randomizačným
+testom so zmenou znamienka. Pri štyroch systémoch a troch metrikách (12 testov)
+používame Holmovu korekciu. Pri klasifikačných
+metrikách bootstrap vzorkuje celé dotazy, pretože dvojice jedného dotazu nie
+sú nezávislé.
+
+% ======================================================================
+\section{Výsledky druhej etapy}
+\label{sec:res2}
+% ======================================================================
+
+\subsection{Klasifikácia typu zručnosti}
+
+\begin{table}[ht]
+\centering
+\caption{Klasifikácia 152\,000 kandidátov testovacích dotazov (rozhodovacie
+prahy naladené na \emph{tune}). AUC relevancie: relevantná voči
+nerelevantnej; AUC typu: core voči contextual iba medzi relevantnými
+zručnosťami; \(\kappa\): zhoda typu s označeniami na dvojiciach, ktoré sú
+relevantné podľa predikcie aj podľa označení.}
+\label{tab:classif}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrr}
+\toprule
+\textbf{Systém} & \textbf{AUC rel.} & \textbf{AUC typu} & \textbf{Macro-F1} & \(\boldsymbol{\kappa}\) \textbf{typu} \\
+\midrule
+Konštantná predikcia \enquote{nerelevantná} & -- & -- & 0.302 & -- \\
+Kosínové skóre JobBERT & 0.702 & 0.577 & -- & -- \\
+Logistická regresia & 0.714 & 0.671 & 0.442 & 0.197 \\
+MLP & 0.732 & 0.684 & 0.456 & 0.213 \\
+Cross-encoder & \textbf{0.742} & \textbf{0.756} & \textbf{0.468} & \textbf{0.269} \\
+\midrule
+Človek voči LLM (referencia z prehľadu) & -- & -- & -- & 0.535 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tabuľka~\ref{tab:classif} ukazuje, že oba klasifikátory zlepšujú rozlíšenie
+core a contextual oproti samotnému kosínovému skóre (AUC typu \(0{,}577\to
+0{,}684\) pri MLP), čím je splnený cieľ C1. MLP prekonáva logistickú
+regresiu, takže nelineárna kombinácia príznakov pomáha. Bez naladených prahov
+by klasifikátory predikovali takmer výhradne triedu \(0\) (macro-F1 MLP
+\(0{,}316\) pri argmax), čo je dôsledok rozdielneho podielu relevantných
+dvojíc v tréningových a development dátach. Zhoda typu s označeniami
+(\(\kappa=0{,}21\) pri MLP) je nad úrovňou náhody, ale pod zhodou človeka
+a LLM (\(0{,}535\)); tá je referenčným bodom, nie hornou hranicou.
+Cross-encoder rozlišuje core a contextual výrazne lepšie ako MLP (AUC typu
+\(0{,}756\) oproti \(0{,}684\)) a má aj vyššie macro-F1: rozdiel \(+0{,}012\)
+s 95\,\% bootstrap intervalom cez dotazy \([0{,}006;\,0{,}018]\). Zlepšenie
+pochádza najmä z triedy core (F1 \(0{,}286\) oproti \(0{,}240\)) a zhoda typu
+s označeniami stúpa na \(\kappa=0{,}27\). Čítanie názvu pozície a zručnosti
+spolu teda pomáha práve pri rozlíšení typu zručnosti.
+
+\subsection{Ranking}
+
+\begin{table}[ht]
+\centering
+\caption{Ranking na 152 testovacích dotazoch. \(\Delta\)nDCG je rozdiel
+graded nDCG oproti zero-shot JobBERT s 95\,\% bootstrap intervalom; \(p\) je
+po Holmovej korekcii. Hodnoty fine-tuned JobBERT sú z per-job výsledkov
+notebooku 07 na tých istých dotazoch; \(^{*}\)tento test nie je súčasťou
+Holmovej korekcie.}
+\label{tab:rank2}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrrrr}
+\toprule
+\textbf{Systém} & \textbf{nDCG} & \textbf{MAP} & \textbf{MRR} & \textbf{P@10} & \(\boldsymbol{\Delta}\)\textbf{nDCG} [95\,\% CI] & \(\boldsymbol{p}\) \\
+\midrule
+Náhodné poradie & 0.4453 & 0.0215 & 0.0788 & 0.0164 & -- & -- \\
+Popularita zručnosti & 0.4892 & 0.0361 & 0.2227 & 0.0934 & -- & -- \\
+JobBERT (baseline) & 0.7384 & 0.3421 & 0.7762 & 0.5086 & -- & -- \\
+Fine-tuned JobBERT & 0.7323 & 0.3244 & 0.8049 & 0.5467 & \(-0.006\) [\(-0.012\); 0.000] & 0.051\(^{*}\) \\
+\midrule
++ MLP filtrovanie & 0.7480 & 0.3583 & 0.7869 & 0.5145 & +0.010 [0.008; 0.011] & 0.001 \\
++ cross-encoder filtrovanie & 0.7554 & 0.3690 & 0.7623 & 0.5158 & +0.017 [0.015; 0.020] & 0.001 \\
++ MLP reranking & 0.7622 & 0.3750 & 0.7579 & \textbf{0.5829} & +0.024 [0.019; 0.028] & 0.001 \\
++ cross-encoder reranking & \textbf{0.7659} & \textbf{0.3847} & 0.7383 & 0.5632 & +0.028 [0.022; 0.033] & 0.001 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Všetky štyri systémy druhej etapy zlepšujú graded nDCG aj MAP oproti
+zero-shot JobBERT a rozdiely sú po Holmovej korekcii štatisticky významné
+(\(p=0{,}001\)), čím je splnený cieľ C2. Najlepší je reranking s
+cross-encoderom (\(K=500\), \(\alpha=0{,}05\), zvolené na \emph{tune}): graded
+nDCG \(0{,}7384\to0{,}7659\) a MAP \(0{,}342\to0{,}385\), teda o 12\,\% viac.
+Reranking je lepší ako filtrovanie, pretože využíva aj rozlíšenie core a
+contextual, kým filtrovanie iba odsúva pravdepodobne nerelevantné zručnosti.
+Pri priamom porovnaní je reranking s cross-encoderom lepší ako s MLP v MAP
+(\(+0{,}010\), interval \([0{,}005;\,0{,}015]\)), rozdiel v graded nDCG
+(\(+0{,}004\)) však nie je štatisticky významný.
+
+MRR a P@1 sa rerankingom nezlepšujú (pri cross-encoderi MRR \(-0{,}038\), rozdiel
+nie je významný): reranker niekedy predbehne najistejšie zásahy JobBERT na
+prvých pozíciách. Zisk je v kvalite celého poradia, ktorú merajú graded nDCG a
+MAP. Nízka zvolená hodnota \(\alpha\) ukazuje, že výsledné poradie kandidátov
+určuje najmä klasifikátor a skóre JobBERT slúži hlavne na výber kandidátov.
+Fine-tuned JobBERT z prvej etapy zostáva aj na testovacích dotazoch pod
+baseline (\(-0{,}006\) v graded nDCG, \(-0{,}018\) v MAP).
+
+% ======================================================================
+\section{Analýza chýb}
+% ======================================================================
+
+Notebook \code{13_error_analysis.ipynb} analyzuje najlepší systém (JobBERT a
+reranking s cross-encoderom, \(K=500\), \(\alpha=0{,}05\)) na 152 testovacích
+dotazoch, ktoré majú spolu 28\,486 relevantných zručností (8\,079 core a
+20\,407 contextual). Každú relevantnú zručnosť zaradíme práve do jednej
+kategórie: \emph{zlyhanie vyhľadávania} (zručnosť nie je medzi 500 kandidátmi
+JobBERT), \emph{zlyhanie klasifikácie} (zručnosť je v množine kandidátov, ale
+dvojkrokové pravidlo s naladenými prahmi jej priradí nesprávnu triedu),
+\emph{zlyhanie rerankingu} (trieda je správna, ale výsledná pozícia je väčšia
+ako počet relevantných zručností dotazu) alebo \emph{správne}
+(tabuľka~\ref{tab:errors}).
+
+\begin{table}[ht]
+\centering
+\caption{Kategórie relevantných zručností na 152 testovacích dotazoch pre
+reranking s cross-encoderom (počet a podiel v rámci typu zručnosti).}
+\label{tab:errors}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Kategória} & \textbf{Core} & \textbf{Contextual} & \textbf{Spolu} \\
+\midrule
+Zlyhanie vyhľadávania (mimo top-500) & 1\,766 (21.9\,\%) & 6\,042 (29.6\,\%) & 7\,808 (27.4\,\%) \\
+Zlyhanie klasifikácie & 4\,155 (51.4\,\%) & 9\,936 (48.7\,\%) & 14\,091 (49.5\,\%) \\
+Zlyhanie rerankingu & 31 (0.4\,\%) & 315 (1.5\,\%) & 346 (1.2\,\%) \\
+Správne & 2\,127 (26.3\,\%) & 4\,114 (20.2\,\%) & 6\,241 (21.9\,\%) \\
+\midrule
+Spolu & 8\,079 & 20\,407 & 28\,486 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Vyhľadávanie stratí \(27{,}4\,\%\) relevantných zručností skôr, ako ich
+klasifikátor uvidí; core zručností sa to týka menej (\(21{,}9\,\%\)) ako
+contextual (\(29{,}6\,\%\)). Najnižšie zaradené core zručnosti sú všetky mimo
+množiny kandidátov a ide o všeobecné zručnosti, napríklad \emph{communicate
+verbal instructions} alebo \emph{write work-related reports}, ktoré JobBERT
+umiestni ďaleko od názvu pozície. Väčšina zlyhaní klasifikácie sú relevantné
+zručnosti označené ako nerelevantné (10\,511 zo 14\,091); zámeny core a
+contextual sú menej časté (2\,112 core ako contextual, 1\,467 contextual ako
+core). Tieto rozhodnutia vychádzajú z prahov naladených podľa macro-F1, kým
+reranking pracuje priamo s pravdepodobnosťami. Ak je zručnosť v množine
+kandidátov a má správnu triedu, reranking ju takmer vždy zaradí dostatočne
+vysoko (zlyhanie rerankingu iba \(1{,}2\,\%\)). Najväčší priestor na zlepšenie
+je preto vo vyhľadávaní a v rozhodovaní o relevancii, nie v samotnom poradí.
+
+Reranking zlepšil graded nDCG pre 117 zo 152 dotazov a zhoršil ho pre 33
+(medián zmeny \(+0{,}028\); najväčší zisk \(+0{,}138\) pre \emph{manufacturers
+representative}, najväčšia strata \(-0{,}058\) pre \emph{mailroom
+administrator}). Dotazy s väčším počtom relevantných zručností a s dlhším
+názvom sú ľahšie (Spearmanovo \(\rho=0{,}58\) a \(0{,}28\) s graded nDCG, oba
+\(p\le0{,}001\)); veľkosť zisku z rerankingu s týmito vlastnosťami
+štatisticky významne nesúvisí. Najťažšie sú krátke alebo nejednoznačné názvy,
+napríklad \emph{gl specialist} (graded nDCG \(0{,}450\)). Mechanizmus zlepšenia
+potvrdzujú pozície zručností: medián pozície core zručností klesol z 217 na 139
+(v rámci množiny kandidátov zo 150 na 96), kým pri contextual zručnostiach iba
+z 308 na 283, čo je presne posun, ktorý odmeňujú graded nDCG a MAP.
+
+Pokles MRR vysvetľuje zmena prvej pozície: relevantná zručnosť je na prvom
+mieste pri 96 dotazoch v baseline a pri 87 po rerankingu (34 dotazov ju
+stratilo, 25 získalo). Nové prvé zručnosti sú často vecne vhodné, ale nemajú
+záznam v qrels, napríklad \emph{identify security threats} pre \emph{security
+analyst ii}. Analýza nezahŕňa manuálnu anotáciu: stupeň \(0\) znamená iba
+\enquote{bez záznamu v qrels}, takže časť \enquote{chybne} vysoko zaradených
+zručností sú pravdepodobne nehodnotené, ale relevantné zručnosti.
+
+% ======================================================================
+\section{Obmedzenia}
+\label{sec:limits}
+% ======================================================================
+
 \begin{itemize}
-  \item graded alebo pairwise ranking loss, ktorý by počas tréningu
-  rozlišoval grade \(2\) od grade \(1\);
-  \item filtrovanie false negatives pri in-batch negatívoch;
-  \item explicitný klasifikátor pre core a contextual labels;
-  \item kvalitnejšie alebo manuálne overené negatívne vzorky;
-  \item intervaly spoľahlivosti a párové testy štatistickej významnosti.
+  \item \textbf{Neúplné hodnotenia v prospech JobBERT-v2.} Development qrels
+  vznikli hodnotením 750 najlepších kandidátov JobBERT-v2 (spolu s hodnoteniami
+  z roku 2025). Nehodnotené zručnosti sa počítajú ako nerelevantné. To
+  zvýhodňuje JobBERT-v2 v každom porovnaní, zvyšuje jeho recall pri veľkom
+  \(K\) a penalizuje modely, ktoré vysoko zaradia nehodnotené, ale v skutočnosti
+  relevantné zručnosti.
+  \item \textbf{Šum v označeniach.} Development stupne určil LLM; zhoda s
+  človekom v rozlíšení core a contextual je \(\kappa\approx0{,}54\). Zhoda
+  klasifikátora s označeniami preto nemôže byť interpretovaná ako zhoda s
+  pravdou.
+  \item \textbf{Rozdielne označenia v tréningu a evaluácii.} Klasifikátory sa
+  učia z označení ESCO (essential/optional, 38 zručností na povolanie), ale
+  hodnotia sa podľa iného postupu (core/contextual, 186 zručností na dotaz).
+  Prahy preto treba ladiť na development dátach.
+  \item \textbf{Reranking nedokáže obnoviť chýbajúcich kandidátov.} Pri
+  zvolenom \(K=500\) je mimo kandidátov JobBERT \(27\,\%\) relevantných
+  zručností testovacích dotazov (pri \(K=1\,000\) by to bolo približne
+  \(8\,\%\)); tieto zručnosti zostávajú v pôvodnom poradí.
 \end{itemize}
 
-\section{Použitie AI a reprodukovateľnosť}
+% ======================================================================
+\section{Reprodukovateľnosť}
+% ======================================================================
 
-\subsection{Použitie LLM a AI agentov}
+Celý postup je opísaný v súbore \code{README.md}
+(\href{https://github.com/TheDim0nu4/Job-Skill-Matching-Ranking-and-Classification-Using-NLP-Approaches}{verejný
+repozitár}). Prostredie je určené presnými verziami v \code{requirements.txt}
+(Python 3.12, \code{torch 2.14.1} s CUDA 12.6, \code{sentence-transformers 6.2.0},
+\code{transformers 5.20.2}); všetky experimenty používajú seed \(42\). Výsledky
+druhej etapy vzniknú spustením notebookov 08--12 v uvedenom poradí.
+Kandidáti, rozdelenie dotazov a pravdepodobnosti klasifikátorov sú uložené v
+repozitári, takže ďalšie kroky možno spustiť aj bez opakovania tréningu.
+Notebook \code{14_reproduction_check.ipynb} porovná novo vytvorené výsledky s
+výsledkami uloženými v repozitári v tolerančných medziach stanovených vopred. \tbd{výsledok nezávislej
+reprodukcie, ak sa uskutoční}.
 
-Počas projektu boli LLM použité ako podporný nástroj pri návrhu pipeline,
-písaní prvých verzií kódu, interpretácii chýb a kontrole dokumentácie.
-Experimenty a výsledky však vznikli lokálnym spustením notebookov členmi
-tímu. LLM nebola zdrojom nameraných metrík. Vývojový záznam v súbore
-\code{llm.md} uvádza použité nástroje, etapy práce, overovanie výstupov aj
-zistené chyby. Každý návrh vygenerovaný LLM bol preto potrebné skontrolovať
-voči kódu, dátam a skutočnému výstupu experimentu.
+% ======================================================================
+\section{Použitie LLM a AI agentov}
+% ======================================================================
 
-\subsection{Postup reprodukcie}
+LLM a AI agenti boli použití pri návrhu experimentov,
+písaní a kontrole kódu, hľadaní chýb a príprave dokumentácie. Všetky
+experimenty spustili členovia tímu lokálne a nameraných hodnôt sa LLM
+nedotýkali; výsledky pochádzajú z výstupov notebookov. Príloha \code{llm.md}
+uvádza pre každé použitie presný nástroj a model s verziou, účel, doslovné
+prompty a ukážky výstupov spolu s tým, ako sme ich overili.
 
-Reprodukciu možno vykonať nasledovne:
-\begin{enumerate}
-  \item naklonovať \href{https://github.com/TheDim0nu4/Job-Skill-Matching-Ranking-and-Classification-Using-NLP-Approaches}{\underline{repozitár}} a spustiť terminál v jeho koreňovom adresári;
-  \item vytvoriť kompatibilné Python prostredie;
-  \item nainštalovať závislosti príkazom
-  \code{pip install -r requirements.txt};
-  \item skontrolovať, že \code{config.py} obsahuje
-  \code{RANDOM_SEED = 42};
-  \item spustiť \code{data_processing.ipynb}, ktorý vytvorí
-  \code{data/processed/train.csv} a \code{data/processed/test.csv};
-  \item spustiť \code{04_five_model_comparison.ipynb}, ktorý vytvorí
-  porovnanie 15 konfigurácií;
-  \item spustiť \code{05_locked_model_comparison.ipynb}, ktorý vyberie
-  globálnu reprezentáciu aliasov a kandidátov na fine-tuning;
-  \item spustiť \code{06_finetune_selected_models.ipynb}; notebook stiahne
-  základné modely a uloží lokálne fine-tuned váhy;
-  \item spustiť \code{07_final_comparison_and_error_analysis.ipynb}, ktorý
-  vytvorí finálne tabuľky, per-job analýzu a export najťažších pozícií.
-\end{enumerate}
-
-Notebooky 04--07 tvoria finálnu metodiku tejto práce. Staršie notebooky
-01--03 zostávajú v repozitári ako vývojová história, ale nie sú súčasťou
-definície finálneho experimentálneho protokolu. Výsledky sa ukladajú do
-adresára \code{results/}; kontrolnými výstupmi sú najmä
-\code{final_system_comparison.csv}, \code{error_analysis_summary.csv} a
-\code{error_analysis_per_job.csv}.
-
+% ======================================================================
 \section{Záver}
+\label{sec:conclusion}
+% ======================================================================
 
-Navrhli a experimentálne sme overili zdokumentovaný experimentálny postup pre
-vyhľadávanie ESCO zručností podľa názvu pracovnej pozície. Pipeline porovnáva
-päť sentence-embedding modelov, tri stratégie reprezentácie aliasov a
-kontrastívny fine-tuning troch vybraných modelov. Hlavným výsledkom je, že
-doménový JobBERT bez fine-tuningu dosahuje najlepší celkový graded ranking
-(\(nDCG=0{,}7381\)), zatiaľ čo fine-tuned JobBERT poskytuje najlepšie
-top-k výsledky.
+V prvej etape sme vytvorili reprodukovateľný baseline pre vyhľadávanie ESCO
+zručností: doménový JobBERT bez fine-tuningu dosiahol najlepší graded nDCG
+(\(0{,}7381\)) a všetky embedding modely výrazne prekonali triviálne
+referenčné systémy. V druhej etape sme ho rozšírili o explicitnú klasifikáciu
+typu zručnosti a reranking.
 
-Fine-tuning všeobecných modelov E5 a MPNet prináša zlepšenie v použitej
-konfigurácii, zatiaľ čo pri JobBERT zvyšuje najmä top-k metriky. Súčasne
-výsledky ukazujú, že retrieval a klasifikácia typu zručnosti nie sú totožné
-problémy. Systém pracuje s graded rankingom a neobsahuje samostatný
-klasifikátor pre core a contextual labels.
+\begin{description}
+  \item[C1:] splnený -- MLP aj cross-encoder prekonali konštantnú predikciu v
+  macro-F1 a kosínové skóre v AUC rozlíšenia core a contextual
+  (\(0{,}577\to0{,}684\) pri MLP a \(0{,}756\) pri cross-encoderi).
+  \item[C2:] splnený -- reranking s cross-encoderom zvýšil graded nDCG z
+  \(0{,}7384\) na \(0{,}7659\) a MAP z \(0{,}342\) na \(0{,}385\)
+  (\(p=0{,}001\) po Holmovej korekcii); významné sú aj ostatné tri systémy.
+  \item[C3:] cross-encoder je lepší klasifikátor (AUC typu \(0{,}756\) oproti
+  \(0{,}684\), macro-F1 \(+0{,}012\)) a s rerankingom dosahuje vyššie MAP ako
+  MLP; rozdiel v graded nDCG nie je štatisticky významný.
+  \item[C4:] splnený pre zhodu s oficiálnym skriptom (18 z 18 hodnôt);
+  \tbd{reprodukcia z čistého klonu}.
+\end{description}
+
+Hlavným zistením je, že explicitné modelovanie typu zručnosti zlepšuje kvalitu
+celého poradia, najviac pri cross-encoderi, ktorý číta názov pozície a
+zručnosť spolu. Prvú pozíciu (MRR) reranking nezlepšuje. Ďalšia práca by mohla
+priniesť graded alebo pairwise loss, ktorý počas tréningu priamo uprednostní
+core pred contextual, lepšie zosúladenie tréningových označení ESCO s
+evaluačnými stupňami, naučený reranker nad väčším počtom kandidátov a
+manuálne overenie nehodnotených zručností, ktoré dnes vstupujú do evaluácie
+ako nerelevantné.
 
 \printbibliography[heading=bibintoc,title={Literatúra}]
 

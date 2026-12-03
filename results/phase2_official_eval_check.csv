@@ -1,0 +1,19 @@
+system,metric,official_metric,ours,official,difference,match
+baseline_jobbert_zero_shot,ndcg_graded,graded ndcg,0.738092165188798,0.7381,-7.834811201923308e-06,True
+baseline_jobbert_zero_shot,ndcg_binary,binary ndcg,0.7889004233741025,0.7889,4.233741024428639e-07,True
+baseline_jobbert_zero_shot,map_binary,binary map,0.341620455725456,0.3416,2.0455725456003382e-05,True
+baseline_jobbert_zero_shot,mrr_binary,binary mrr,0.7886487050960735,0.7886,4.870509607357576e-05,True
+baseline_jobbert_zero_shot,p@5,binary precision@5,0.5625,0.5625,0.0,True
+baseline_jobbert_zero_shot,p@10,binary precision@10,0.5177631578947368,0.5178,-3.6842105263223957e-05,True
+mlp_rerank,ndcg_graded,graded ndcg,0.7593023822462037,0.7593,2.3822462037470515e-06,True
+mlp_rerank,ndcg_binary,binary ndcg,0.8031365859242543,0.8031,3.65859242542621e-05,True
+mlp_rerank,map_binary,binary map,0.37315178031671825,0.3732,-4.821968328172499e-05,True
+mlp_rerank,mrr_binary,binary mrr,0.7482610773729196,0.7483,-3.892262708038441e-05,True
+mlp_rerank,p@5,binary precision@5,0.5697368421052631,0.5697,3.6842105263112934e-05,True
+mlp_rerank,p@10,binary precision@10,0.5700657894736842,0.5701,-3.4210526315803236e-05,True
+cross_encoder_rerank,ndcg_graded,graded ndcg,0.766450922106809,0.7664,5.092210680901488e-05,True
+cross_encoder_rerank,ndcg_binary,binary ndcg,0.807670352560364,0.8077,-2.9647439635960282e-05,True
+cross_encoder_rerank,map_binary,binary map,0.38704335456492306,0.387,4.335456492304823e-05,True
+cross_encoder_rerank,mrr_binary,binary mrr,0.7443191311612365,0.7443,1.9131161236529692e-05,True
+cross_encoder_rerank,p@5,binary precision@5,0.5671052631578947,0.5671,5.263157894619397e-06,True
+cross_encoder_rerank,p@10,binary precision@10,0.5661184210526317,0.5661,1.8421052631611978e-05,True
