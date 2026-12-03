@@ -1,4 +1,4 @@
-system,job_id,job_title,n_relevant,n_core,relevance_auc,core_auc,ndcg_graded,ndcg_binary,map_binary,mrr_binary,p@1,p@5,p@10
+system,job_id,job_title,n_relevant,n_core,relevance_auc,core_vs_rest_auc,ndcg_graded,ndcg_binary,map_binary,mrr_binary,p@1,p@5,p@10
 jobbert_zero_shot,dev_qb_jt_1,corporate governance analyst,161,54,0.9714013962056681,0.9737832687099189,0.7484368318968684,0.7976380104077193,0.35093568668540676,1.0,1.0,0.4,0.4
 jobbert_zero_shot,dev_qb_jt_2,logistics business analyst,208,72,0.963498721427826,0.960056297946053,0.7472970516959843,0.7932519959015673,0.3160797434225551,1.0,1.0,0.6,0.5
 jobbert_zero_shot,dev_qb_jt_3,operations planning analyst,234,85,0.965149228559299,0.9661287465805994,0.7554117387330874,0.8163979035437202,0.38253822632528667,1.0,1.0,0.4,0.4

@@ -1,0 +1,6 @@
+system,test,tune,all_queries,rank_on_tune,rank_on_test
+bge_zero_shot,0.63136,0.630341,0.630851,4,4
+e5_zero_shot,0.644429,0.635863,0.640146,2,2
+jobbert_zero_shot,0.738457,0.737801,0.738129,1,1
+minilm_zero_shot,0.621185,0.621591,0.621388,5,5
+mpnet_zero_shot,0.633061,0.632268,0.632664,3,3
