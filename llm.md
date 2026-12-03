@@ -233,3 +233,72 @@ I used the LLM as a programming and methodology assistant. It helped me structur
 | 4 | Asked about an error while parsing `skill_aliases` with `json.loads()` | An explanation that the values were not necessarily valid JSON and a suggestion to use `ast.literal_eval()` for Python-literal list strings | Applied the alternative parsing method in the notebook |
 
 **Note:** The generated negative pairs are synthetic examples. An unlabeled job–skill pair is not necessarily truly irrelevant, so this assumption should be considered when interpreting experimental results.
+
+
+# Use of LLMs and AI Agents — Danil Kozhan, Phase 2 (candidate pools, evaluation check, reproducibility, report)
+
+This section documents the use of an AI coding agent in my Phase 2 work,
+29 November – 3 December 2026.
+
+## Tool
+
+- **Agent:** Claude Code (Anthropic), VS Code extension, on my Windows laptop
+- **Model:** Claude Opus 5.5
+- **Mode of use:** agentic. 
+- **Verification:** notebook outputs, result files in `results/`, the official
+  TalentCLEF evaluation script and the Task B overview paper were the sources
+  of truth. The agent did not type any result value by hand into a result
+  file; reported numbers come from notebook outputs.
+
+## General role of the agent
+
+The agent reviewed the repository and the Phase 2 plan against the course
+requirements, implemented my part (candidate recall and shared candidate
+pools), reviewed my teammates' notebooks 09–11, built the official evaluation
+check and the reproducibility setup, and drafted the Slovak LaTeX report. I decided the direction at every step (see the prompts
+below), rejected some proposals, and asked for explanations before accepting
+changes.
+
+## Log by stage (verbatim prompts)
+
+The prompts are copied exactly as I typed them, including typos.
+
+| # | My prompt (verbatim) | What the agent produced | What I did / verified |
+|---|---|---|---|
+| 1 | "Run code review over this repo. Analyse what final task is. Inspect plan of phase 2, whether or not it makes sense to achieve max points. Report on your findinds, corrections, suggestions and updates for phase 2." | A review of the assignment, the Phase 2 plan and the code: Recall@K at small K is capped by ~186 relevant skills per query; the plan's classifier would be trained on random negatives that are much easier than retrieved candidates; Phase 1 selected models on the evaluation data; no significance tests; unpinned environment. It also suspected a JobBERT encoding bug (see Errors) | Read the report and asked follow-up questions before deciding anything |
+| 2 | "1. so all work done in notebooks 01-07 can be incorrect? 2. what do you mean then? we should use higher value of K based on results of recall testing? 3. what is the state now?" | Clarified that only the JobBERT rows were possibly affected, and explained why K must be large (about 1,000) | Waited for the agent's empirical check before accepting any conclusion |
+| 3 | "look at all venvs installed on this machine, i definitely used some for finetuning with cuda, so it should be here i believe" | Found the conda environment `job-skill-matching` with CUDA PyTorch matching the saved Phase 1 models | Confirmed this is the environment used for fine-tuning |
+| 4 | "1. what is minilm-l12? have we used this before in this project? 2. why drop mlp? 3. this is a team project for 4 members, each one should make some code contribution? my part was this recall testing at the start of phase 2, but if we need to do some changes i can implement this in this scope" | Explained the MiniLM cross-encoder, withdrew its suggestion to drop the MLP, proposed a split of work per team member | Kept the MLP in the plan; agreed the split with the team |
+| 5 | "1. ok, lets set zero shot jobbert as baseline 2. what if we stick with jobbert for cross encoder, not jobbert v2 or minilm-l2? 3. lets not mention routing check at all 4. i would like to avoid using python script, i think notebooks are better option, what do you think?" | Confirmed that "JobBERT" in our project is `TechWolf/JobBERT-v2` (checked on Hugging Face), recommended it as the cross-encoder backbone, agreed to notebooks | Decided: zero-shot JobBERT baseline, notebooks instead of scripts |
+| 6 | "ok, we can save them as .csv.gz" | Implemented `experiments/08_candidate_recall_and_pools.ipynb` and `phase2_data.py`: recall table with fair recall and the perfect-ranking ceiling, tune/test split, labelled candidate pools with hard negatives, leakage removal | Reviewed the diff and outputs (baseline nDCG 0.7381 reproduced), committed and pushed myself |
+| 7 | "prepare md file for team, i will not push it on github" | A handoff file for teammates with file formats, loading code and rules (train / val / tune / test) | Shared it with the team (later deleted) |
+| 8 | "colleagues worked on phase, now notebooks 9, 10 and 11 are done, run a review and report" | A review of notebooks 09–11; it independently recomputed notebook 11's main numbers from the committed probability files. Findings: notebook 10 ran in a quick test mode on a small subsample, summaries were missing, Phase 1 reference not on the test half, the TREC notebook was not runnable | Discussed the findings with my teammates |
+| 9 | "i want to do it, colleague approved, can you verify it worth keeping" | Downloaded the official TalentCLEF 2026 evaluation script, read it, generated TREC runs and compared: all metrics matched our `ranking_metrics.py` | Decided to keep the notebook |
+| 10 | "lets do 3 runs assure our notebook uses correct mapping do not create new notebook, update existing one instead what is the plan now?" | A plan for rewriting the existing TREC notebook as `12_official_evaluation_check.ipynb` | Approved the plan, branch name and automatic cloning |
+| 11 | "branch name ok, clone automatically, go ahead" | Notebook 12 (3 runs, correct metric mapping, `ranx` in requirements, run files ignored by git); result: 18 of 18 values match the official script | Reviewed the outputs |
+| 12 | "we can write summary too, colleagues agreed" | Changed notebook 10 to the full training mode and added the unweighted loss option; added to notebook 11 Holm correction, the fine-tuned reference on the test half and English comments | Agreed this with the notebook owners beforehand |
+| 13 | Screenshot of the teacher's Phase 1 feedback with: "lets remove phase2-team-handoff.md notebook 13 is for additioonal points? what else can we do for additional points? also, on image you can see feedback of teacher on pahse 1, take it into account when we prepare phase 2 to turn it in" | Mapped each feedback point to a concrete Phase 2 action; explained the bonus options | Chose which actions to take; my teammate fixed the Phase 1 notebooks |
+| 14 | "yes, start the reproducibility steps, you would change only readme or what?" | Pinned `requirements.txt`, a README reproduction guide, and `14_reproduction_check.ipynb` with tolerances fixed in advance | Reviewed the changes |
+| 15 | "go ahead with 1 and 2" | Random and skill-popularity reference systems in notebook 11; a judgment-pool caveat in notebook 08 | Reviewed the changes |
+| 16 | "can we start working on report in latex now?" | A full Slovak draft of `docs.tex` (both phases), with pending values marked in red | Edited the draft myself (shortened sections, removed parts) |
+| 17 | "can you install latex here so you can compile documents and inspect for bad formatting, out of page tables, etc?" | Installed MiKTeX, compiled the report, rendered pages to images and fixed overfull tables, line breaks and quotation marks | Checked the PDF |
+| 18 | "lets keep only 4 original references and references about models and methods we used, nothing about evaluation and metrics" | Removed the evaluation and metric references | Later removed further references myself |
+| 19 | "lets keep our dependencies and versions can we now make some updates to report in latex?" | Inserted my teammate's corrected Phase 1 results (E5 prefix control, corrected core-vs-contextual AUC, TF-IDF and random baselines, tune/test selection) into the report | Corrected one sentence (alias selection is averaged over five models) |
+| 20 | "there is absolutely no way to verify notebook 10?" | Inspected the running training process read-only with `py-spy` (current configuration, epoch, validation loss) | — |
+| 21 | "write my part of llm.md" | This section | Reviewed and edited it |
+
+
+## Errors of the agent that were detected
+
+- **Wrong hypothesis about JobBERT.** The agent suspected that skills were
+  encoded through the wrong output head of JobBERT-v2 in all notebooks. Its
+  own experiment disproved this: the current encoding is better (graded nDCG
+  0.7381 vs 0.4363). No code was changed and Phase 1 results stood.
+- **Withdrawn recommendation.** The agent first suggested dropping the MLP
+  classifier to save time; after I pointed out the team size it withdrew this.
+
+## What the agent did not do
+
+- It did not commit or push to the repository; I did all commits and pushes.
+- It did not type or alter any experimental result by hand; all reported
+  values come from notebook outputs and result files.
