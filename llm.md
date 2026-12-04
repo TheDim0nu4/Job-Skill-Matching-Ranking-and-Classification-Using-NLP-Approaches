@@ -302,3 +302,59 @@ The prompts are copied exactly as I typed them, including typos.
 - It did not commit or push to the repository; I did all commits and pushes.
 - It did not type or alter any experimental result by hand; all reported
   values come from notebook outputs and result files.
+
+
+
+# Use of LLMs and AI Agents — Anatolii Vasylov, Phase 2 (reranking, TREC runs, corrections of the stage-1 evaluation,embeddings,new baselines, corrected AUC, prefix control)
+
+This section documents the use of an AI agent in my project work,
+25 October – 5 December 2026.
+
+## Tool
+
+- **Agent:** [claude code(Anthropic)]
+- **Model:** [Sonnet 5.5]
+
+
+## General role of the agent
+
+The agent commented on my notebooks and suggested corrections, answered
+theoretical questions about the project (retrieval, reranking, evaluation,
+class imbalance and reproducibility).
+
+## Log by stage (prompts)
+
+The prompts were translated into English and edited for grammar and wording.
+
+| # | My prompt | What the agent produced | What was done / verified |
+|---|---|---|---|
+| 1 | Let me send you the first notebooks, and you tell me what to change so that everything is correct. | Comments on the notebooks and advice on the CSV files, cell 9 of notebook 07 and checking the changes | The CSV files were restored with `git restore` and the column was renamed by a text replacement in the header. The `error_analysis_*` files were restored from git and a guard was added to cell 9. `protocol_note` was located using `git grep`. `requirements.txt` was fixed |
+| 2 | If we receive a new job title (for example, one created by the AI revolution), how can the system adapt quickly? In theory: how can we build few-shot or zero-shot ranking for titles that are not in training/dev? Can we use similarity to existing titles? | Explanation of few-shot and zero-shot ranking for new titles | Compared with the result of zero-shot JobBERT without fine-tuning: nDCG 0.7381 |
+| 3 | In production, skills for a job title must be ranked in milliseconds, not seconds. In theory: how can we build a Pareto frontier of models and trade-offs (for example, MiniLM is faster but less accurate)? How can we quantify the trade-off for different numbers of candidates K? | Explanation of the Pareto frontier and the trade-offs for different K | Quality by K was checked: recall@500 = 0.730 and recall@1000 = 0.921 in notebook 14; K=500, α=0.05 selected in notebook 13 |
+| 4 | If the system were live, how would we A/B test a new cross-encoder version? In theory: which test design is the most sensitive to a graded nDCG improvement of 0.0275 with N=304 queries? | Proposal of an A/B test design | Compared with the paired bootstrap in notebook 07 and the Holm correction check in notebook 14 |
+| 5 | GPU operations are not fully deterministic. How can we quantify this variance (expected ±0.005 graded nDCG)? How do we decide when it is a problem and when it can be ignored? Which strategy gives solid reproducibility with a limited GPU budget? | Explanation of GPU nondeterminism and a reproducibility strategy | My teammate ran notebook 14 with tolerances of 0.0001 (baseline), 0.01 (AUC) and 0.005 (final comparison): 13 passed, 3 failed, all failures in the cross-encoder |
+| 6 | We have only 304 development jobs. In theory: how can we generate synthetic jobs (with an LLM or rules) for a larger test set? How can we ensure that they stay in-distribution and valid for evaluation? | Explanation of how to generate and validate synthetic jobs | The proposed approaches were reviewed as theoretical ones |
+| 7 | We analysed the hardest jobs, but how can we categorise error types systematically? In theory: how can we build an error taxonomy (retrieval failure, classification failure, rank inversion, etc.), and how can it suggest architectural changes? | Proposal of an error taxonomy and related architectural changes | Compared with the categories in notebook 13: retrieval 27.4%, classification 49.5%, reranking 1.2%, correct 21.9% |
+| 8 | Our plan considers K ∈ {500, 1000, 2000}, and we chose K=1000 because it keeps 92.1% of relevant skills. However, 7.9% of relevant skills never reach the classifier. In theory: how much graded nDCG do we lose because of this? What is the upper bound at K=1000 with a perfect reranker? | Explanation of the loss at K=1000 and the upper bound with a perfect reranker | Recall@1000 = 0.92079, so about 7.9% of all relevant skills are lost. The perfect-ranking ceiling was checked |
+| 9 | Our plan introduces fair recall = found / min(K, relevant). Plain Recall@K is 0.27 at K=50 (because there are about 186 relevant skills per job). In theory: why is fair recall important for judging the retriever? Does it change the conclusions about retrieval quality? | Explanation of fair recall | The arithmetic was checked: 50/186 ≈ 0.269 |
+| 10 | We chose an MLP on frozen JobBERT embeddings (without fine-tuning). According to the plan, it supplements JobBERT and does not replace it. In theory: how much would performance improve if we fine-tuned the embedding space with the MLP loss? Why did we not choose this? | Explanation of the possible effect of fine-tuning the embedding space | The arguments for the chosen approach were reviewed |
+| 11 | The plan states that 97.5% of examples have label 0, so the classifiers should use class weights or resampling. I assume we chose class weights. In theory: would oversampling the minority classes (1 and 2) be better? How would it affect the calibration of the predictions? | Comparison of class weights and oversampling | According to my teammate's description, a variant with unweighted loss was added to notebook 10 |
+| 12 | The MLP takes the job embedding, the skill embedding and operations on them, while the cross-encoder takes job_title [SEP] skill_name as one sequence. In theory: is this the main reason for the cross-encoder's advantage (AUC 0.756 vs 0.684)? How could we measure the contribution of this factor in isolation? | Explanation of the cross-encoder's advantage and how to measure the contribution of the joint input | core_vs_contextual_auc of 0.684 for the MLP matches. For the cross-encoder, the value in git is 0.717, while 0.756 comes from a rerun |
+| 13 | The plan notes that training jobs have about 38 relevant skills and development jobs about 186, a 4.9× difference. In theory: how did this imbalance affect training? Is the class imbalance (97.5% label 0) different on dev? | Explanation of the effect of the difference between training and dev | Compared with the values in the plan: about 38 and 186 relevant skills, 97.5% label 0 |
+| 14 | The result improved from 0.7384 (baseline) to 0.7659 (cross-encoder reranking), by 0.0275. In theory: how much of this lift comes from (a) better ranking of relevant skills and (b) ranking core above contextual skills? How could we measure each contribution? | Proposal of a way to separate the contributions of the two factors | 0.7659 − 0.7384 = 0.0275; the value in git for the reranker is 0.7595, which gives a gain of 0.0211 |
+
+## Errors of the agent that were detected
+
+- It said that notebook 03 contains the same `glob(...)` aggregation cell as `baseline`, `01` and `02`. Only those three do. This was corrected.
+- Its first recommendation for renaming a column in the three `error_analysis_*` CSV files used `pandas`, which rewrote the number formatting and changed thousands of lines. I reverted the files with `git restore`, and the column was renamed by a plain text replacement in the header line.
+- The pinned `requirements.txt` was built from the versions on my Mac. It did not match the environment of my teammate's reproduction check, and `ranx` was missing. This has been fixed.
+- It stated that a commit contained 15 files instead of 14. This was corrected after the `git diff --cached --stat` output.
+- It had to repeat the advice to add a guard to the expensive cell 9 of notebook 07 several times before it was applied. The cell was run by mistake three times and overwrote the `error_analysis_*` files, which I restored from git.
+- It said that the contradictory `protocol_note` was in `finetuning_selected_models.csv`, but that file has no such column. The note is in `results/final_system_comparison.csv`, written by notebook 07. This was found after I ran `git grep` at the agent's suggestion.
+- A `grep -rn ... --include=*.ipynb ...` command it gave failed in my shell (zsh: "no matches found"). It was replaced with `git grep`.
+- When the diff of `02_finetune_minilm.ipynb` showed 181 removed lines, it first suspected that these were a teammate's training logs. The diff against the index showed that they were outputs of my own local re-run, already staged.
+
+## What the agent did not do
+
+- [confirm] It did not type or alter any experimental result by hand; all reported
+  values come from notebook outputs and result files.
