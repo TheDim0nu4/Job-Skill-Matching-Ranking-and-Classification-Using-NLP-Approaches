@@ -356,5 +356,5 @@ The prompts were translated into English and edited for grammar and wording.
 
 ## What the agent did not do
 
-- [confirm] It did not type or alter any experimental result by hand; all reported
+- It did not type or alter any experimental result by hand; all reported
   values come from notebook outputs and result files.
