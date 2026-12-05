@@ -358,3 +358,93 @@ The prompts were translated into English and edited for grammar and wording.
 
 - It did not type or alter any experimental result by hand; all reported
   values come from notebook outputs and result files.
+
+
+
+# Use of LLMs and AI Agents — Valeriia Nikolaieva, Phase 2 (MLP classifier, training pool update)
+
+This section documents the use of an AI coding agent in my Phase 2 work,
+30 November – 5 December 2026.
+
+## Tool
+
+- **Agent:** Claude Code (Anthropic), VS Code extension, versions 2.1.333–2.1.337
+  (updated during the work), on my Windows laptop (RTX 3050 Laptop GPU, 4 GB)
+- **Model:** Claude Opus 5.5 (model ID `claude-opus-5-5`)
+- **Mode of use:** agentic. At my request the agent read the repository and the
+  reference papers in `refs/`, created the Python environment, and wrote and ran
+  notebooks 08 and 09.
+- **Verification:** notebook outputs, result files in `results/`, the
+  assignment PDF and the Task B overview paper were the sources of truth. The
+  agent did not type any result value by hand; reported numbers come from
+  notebook outputs.
+
+## General role of the agent
+
+I used the agent as a consultant and implementer for Experiment 2. It reviewed
+the Phase 2 plan, explained the methodology to me in simple terms (dev
+`tune`/`test` split, fair recall, class imbalance, log-loss vs. macro-F1, AUC
+vs. class decisions), implemented notebook 09 and updated notebook 08, and
+compared our results with the approaches of other TalentCLEF participants. I
+made the decisions at every step: following the colleague's plan, the model
+selection criterion, the top-1000 training pool, the decision thresholds and
+what goes into the documentation.
+
+## Log by stage (verbatim prompts)
+
+The prompts are copied exactly as I typed them in Ukrainian, including typos;
+an English translation follows each one. Long prompts are shortened with […].
+
+| # | My prompt (verbatim) | What the agent produced | What I did / decided |
+|---|---|---|---|
+| 1 | "перешлянь весь репозиторій, наскільки я розумію, колега зробив все до експерименту 2. що вже зроблено? як тобі план? що ми бачимо по висновкам з ноутбуку 8? моя задача далі зробити експерименти 2 3 і 4 відповідно до завдання. все має бути логічно і підкріплене фактами" *(review the whole repository; what is done, what do you think of the plan, what do notebook 08 results show; my task is experiments 2–4)* | Summary of Phase 1 and notebook 08; data checks: JobBERT separates core from contextual only weakly inside the pool (AUC 0.56–0.58); ESCO and dev label distributions differ; 12 dev queries share a title with training jobs | Read the review and asked follow-up questions |
+| 2 | "1. чому ми ділимо дев запити навпіл? 2. що таке fair recall? 3. чому train pull сильно незбалансований? 4. так, у фазі 1 ми майже не працювали над тим, аби розрізняти core/contextual, тому хочемо фокусуватися на цьому в фазі 2 5. які мінуси та плюси цього плану від колеги?*" *(why split dev in half, what is fair recall, why is the training pool imbalanced; we focus on core/contextual; pros and cons of the plan)* | Explanations; read `refs/task_b_overview.pdf` and found that the dev qrels were labelled by an LLM judge (human–LLM agreement 76.9%) | Set the Phase 2 focus on core vs. contextual |
+| 3 | "2. я би йшла максимально за планом колеги, тільки прибрати ще 8 професій, якщо вони дійсно можуть створити проблеми та позначити якось стелю інтерпретацій […]" *(follow the plan, only remove 8 more overlapping jobs and add an interpretation ceiling)* | Leakage filter in `phase2_data.py`; κ ≈ 0.54 human–LLM reference added to the plan | Decided to stay with the plan |
+| 4 | "ок, давай без двох порогів для jobbert треба створити середовище за requirements.txt […] у нас буде декілька млп на вибір?" *(no two-threshold JobBERT baseline; create the environment; will there be several MLPs?)* | Python environment with CUDA PyTorch; explanation of the 16-configuration grid | Decided against the extra JobBERT threshold baseline |
+| 5 | "ок, беремо log-loss, але macro f1 теж нехай буде в звіті, все готово для поачатку роботи над ноутбуком 9?" *(use log-loss for selection, report macro-F1 too)* | — | Chose validation log-loss as the selection criterion |
+| 6 | "ок, починай писати ноутбук 9, але не запускай, спочатку напиги повністю без методологічних помилок та відхилень від плану, коментуй англійською в ноутбуці" *(write notebook 09 without running it, no deviations from the plan, English comments)* | `experiments/09_mlp_classifier.ipynb` | Reviewed the structure before running |
+| 7 | "запусти ноутбук сама і розбери результати" *(run the notebook and analyse the results)* | First run: relevance AUC 0.33 on dev, i.e. inverted. Diagnosis: positives below rank 200 had been added without negatives from the same ranks, so a low JobBERT rank predicted "relevant" | Asked for the options in simple words |
+| 8 | "чому ми беремо топ 200, хіба не мали би топ 1000?" *(why top-200, should it not be top-1000?)* | Explained that the dev pool is top-1000 and training should match it | Decided on a top-1000 training pool |
+| 9 | "так, перебудуй пул на топ-1000 і перезапусти 08 і 09, зміни план фази 2 […]" *(rebuild the pool as top-1000, re-run 08 and 09, update the plan)* | Updated notebook 08 and the plan; re-ran 08 (without the fine-tuned model, which was not available locally) and 09 | Accepted running 08 without the fine-tuned comparison |
+| 10 | "1. хіба не є помилковим те, що модель вчиться на даних, де тільки 2% займає один клас і решта - інший? 2. в ноутбуці 11 пороги взагалі не грають ролі? […] 3. […] як інші учасники підходили до розв1язку цього завдання?" *(is training on 2% positives a mistake; do thresholds matter for notebook 11; how did other participants solve the task?)* | Compared with the Task B overview: most teams modelled skill type through ranking; the only team with a separate classifier head scored below our baseline; ESCO labels transfer weakly to the evaluation grade | Decided to report the MLP honestly as an experiment and to add thresholds |
+| 11 | "1. чому така різниця між dev і ESCO? що ми беремо за абсолютну правду? 2. […] Пороги теж зробімо 3. AUC у нас покращилась разом з MLP, а що на рахунок nDCG?" *(why do dev and ESCO differ, what is the ground truth; add thresholds; what about nDCG?)* | Decision thresholds tuned on `tune` (Section 11 of notebook 09); explanation that nDCG is measured in notebook 11 | Accepted dev qrels as the ground truth |
+| 12 | "1. задокументуй різницю між dev та esco в головному readme файлі. […]" *(document the difference between dev and ESCO in the README)* | README section "Training labels (ESCO) vs. development labels (qrels)" | Reviewed it |
+
+## Output samples
+
+Short verbatim excerpts from the agent's answers (Ukrainian original, English
+translation in brackets):
+
+- On the first run of notebook 09: "Модель знайшла «чит»: **якщо скіл зовсім
+  не схожий на професію, значить, він правильний.**" *(The model found a
+  shortcut: if a skill is not similar to the job at all, it is relevant.)*
+- On why AUC is good but argmax is not: "модель **правильно бачить, хто
+  вищий, а хто нижчий**, але **недооцінює всіх** приблизно в 7 разів, бо так
+  було в train." *(The model orders the skills correctly but underestimates all
+  of them about 7 times, because that was the base rate in training.)*
+- Final result table reported to me (development `test`):
+
+  | | macro-F1 | F1 contextual | F1 core | κ core vs contextual |
+  |---|---:|---:|---:|---:|
+  | Always "not relevant" | 0.302 | 0 | 0 | — |
+  | MLP + thresholds | 0.456 | 0.268 | 0.240 | 0.213 |
+  | Human vs. LLM (reference) | — | — | — | 0.535 |
+
+## Errors of the agent that were detected
+
+- **Shortcut not anticipated.** The agent wrote notebook 09 on the existing
+  training pool without noticing that rank alone revealed the label; it was
+  found from the dev results (relevance AUC 0.33) and fixed with the top-1000
+  pool.
+- **Out-of-memory error.** Its sanity check computed cosines for all 2.85 M
+  pairs at once (11 GB); it was rewritten to work in chunks.
+- **Wrong comparison in the summary.** It first wrote that the MLP's
+  core-vs-contextual accuracy (0.641) was below answering "contextual" for all
+  pairs (≈ 0.71); on the same pairs this baseline is 0.627. The agent found
+  and corrected it before I used the text.
+
+## What the agent did not do
+
+- It did not type or alter any experimental result by hand; all reported
+  values come from notebook outputs and result files.
+- It did not merge anything into `main`.
