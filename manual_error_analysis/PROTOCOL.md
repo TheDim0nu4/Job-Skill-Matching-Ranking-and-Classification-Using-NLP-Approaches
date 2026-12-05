@@ -23,7 +23,7 @@ is recorded in the changelog at the end, with the reason.
   information the LLM judge of the qrels had. The qrels grade, ranks, item type and system prediction are hidden in
   `key_DO_NOT_SHARE.csv` until all annotations are finished.
 - Judgements follow the Task B definitions of core and contextual (see `README.md`); no LLM is used.
-- A pilot of 20 further items (not part of the analysis) is annotated and discussed first.
+- There is no pilot round; the 20 pilot items created by notebook 15 (`sheets/pilot.csv`) are not used.
 
 ## 3. Error taxonomy
 
@@ -88,7 +88,8 @@ well. The result is reported whatever its outcome.
 
 | File | Content | In git |
 |---|---|---|
-| `sheets/annotator_N.csv`, `sheets/pilot.csv` | blank annotation sheets | yes |
+| `sheets/annotator_N.csv` | blank annotation sheets | yes |
+| `sheets/pilot.csv` | pilot sheet, not used (no pilot round) | yes |
 | `esco_skill_descriptions_v1.2.0.csv` | ESCO descriptions used in the sheets | yes |
 | `annotations/annotator_N_filled.csv` | filled sheets | yes, after all annotations are finished |
 | `annotations/adjudication.csv` | resolution of 2–2 ties | yes |
@@ -98,3 +99,4 @@ well. The result is reported whatever its outcome.
 
 - 2026-12-05: protocol, taxonomy and analysis plan fixed; ESCO descriptions added to the sheets (notebook 15b);
   annotation guide aligned with the Task B definitions of core and contextual.
+- 2026-12-05: the team decided to skip the pilot round; the guide was not changed after any annotation.
