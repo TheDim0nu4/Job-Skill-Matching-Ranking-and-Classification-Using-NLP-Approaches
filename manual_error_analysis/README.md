@@ -35,7 +35,5 @@ annotate.
 
 ## Order of work
 
-1. **Pilot** (`sheets/pilot.csv`, 20 rows): everyone annotates it alone, then the team compares and discusses the
-   pilot only. If the guide is unclear, it is clarified once and the change is recorded in `PROTOCOL.md`.
-   Pilot rows are not part of the analysis.
-2. **Main annotation** (`sheets/annotator_N.csv`): alone, with the final guide.
+Annotate your sheet (`sheets/annotator_N.csv`) alone with this guide. There is no pilot round:
+`sheets/pilot.csv` is not used.
