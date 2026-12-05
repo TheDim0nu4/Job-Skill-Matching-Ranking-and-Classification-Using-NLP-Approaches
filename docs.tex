@@ -806,9 +806,11 @@ prebehla samostatne a bez LLM alebo iných nástrojov AI.
 
 \paragraph{Taxonómia chýb.}
 Kategória položky vyplýva z jej typu, ľudského úsudku a značiek
-(tabuľka~\ref{tab:taxonomy}); pri 40 spoločných položkách rozhoduje väčšina
-(aspoň 3 zo 4), remízu 2:2 rieši tím diskusiou po skončení anotácie. Zhoda sa počíta vždy
-z nezávislých úsudkov, nie z rozhodnutých.
+(tabuľka~\ref{tab:taxonomy}); pri 40 spoločných položkách rozhoduje najčastejší
+úsudok a remízu 2:2 pevné pravidlo: medián stupňov (nerelevantná \(=0\),
+contextual \(=1\), core \(=2\)) zaokrúhlený nadol. Takéto položky sa počítajú
+ako neisté. Zhoda sa počíta vždy z nezávislých úsudkov, nie z výsledných
+označení.
 
 \begin{table}[ht]
 \centering
