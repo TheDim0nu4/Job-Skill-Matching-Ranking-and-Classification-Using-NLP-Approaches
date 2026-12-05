@@ -238,7 +238,8 @@ I used the LLM as a programming and methodology assistant. It helped me structur
 # Use of LLMs and AI Agents — Danil Kozhan, Phase 2 (candidate pools, evaluation check, reproducibility, report)
 
 This section documents the use of an AI coding agent in my Phase 2 work,
-29 November – 3 December 2026.
+29 November – 5 December 2026. The deployment of the demo application
+(4–5 December) is documented in its own part at the end of this section.
 
 ## Tool
 
@@ -302,6 +303,79 @@ The prompts are copied exactly as I typed them, including typos.
 - It did not commit or push to the repository; I did all commits and pushes.
 - It did not type or alter any experimental result by hand; all reported
   values come from notebook outputs and result files.
+
+## Deployment of the demo application and final checks (4–5 December 2026)
+
+Same tool and model as above. For the two long tasks (building the app,
+quantization) the agent started background sub-agents of the same model; their
+results were reported back to me before anything was used.
+
+### What was built
+
+- `app/` (copied to the public repository `dnlkzhan/job-skill-matching-demo`):
+  `pipeline.py` (retrieval, cross-encoder, reranking and labels, copied from
+  notebooks 08, 10 and 11), `streamlit_app.py` (interface and feedback),
+  `config.json` (K, α, thresholds, prior-shift vector), precomputed skill
+  embeddings, pinned `requirements.txt`.
+- Deployment on Streamlit Community Cloud; the cross-encoder in a private
+  Hugging Face model repository; feedback saved to a private Hugging Face
+  dataset immediately after each rating.
+- Section 10.1 of `docs.tex` (public deployment).
+
+### Log (verbatim prompts)
+
+| # | My prompt (verbatim) | What the agent produced | What I did / verified |
+|---|---|---|---|
+| 22 | "why not try to deploy?" | The three bonus criteria for deployment (public deployment, external users, change based on feedback) and what each would take | Decided to try it |
+| 23 | "lets skip notebbok 15, i need to deploy as fast as possible, what is the plan?" | A plan: app folder instead of a new notebook, model on Hugging Face, feedback logging | Approved the plan |
+| 24 | "ok, in meantime procedd with computing the correction vector and writing app, both in background" | The prior-shift vector of the cross-encoder recomputed from the class counts (notebook 10 did not save it), a Gradio app, and checks: probabilities match notebook 10 (mean difference 5.5e-6), graded nDCG of the app pipeline on the 152 test queries 0.7659 (same as notebook 11) | Read the check results before uploading anything |
+| 25 | "username: dnlkozhan i have token copied" | Commands to create the Hugging Face repositories and upload the model | I created the access tokens and ran all upload commands myself; the tokens were never shown to the agent |
+| 26 | "do not want to pay" | After Hugging Face refused a free Gradio Space (paid plan required), proposed Streamlit Community Cloud | Chose Streamlit |
+| 27 | "cant we find a option that will process queries faster?" / "yes, start quantization in background" | ONNX export and 8-bit quantization of the cross-encoder, measured on the 152 test queries: best variant 1.6–1.7× faster but graded nDCG 0.7650 instead of 0.7659 and 12 % of labels changed | Decided to deploy the unquantized model so that the deployed system equals the evaluated one |
+| 28 | "cant we try to deploy non quantized model now and then  when quantization ends deploy new model?" | A Streamlit version of the app and a separate deploy folder, tested locally (model download from Hugging Face, search, feedback) | Created the GitHub repository and the Streamlit app, pushed and deployed myself |
+| 29 | "clean up and review app folder, delete stale files and refactor" / "go ahead with clean up and onnx removal" | Removed the Gradio app and the ONNX option, refactored `pipeline.py`; re-checked graded nDCG 0.7659 on the test queries | Pushed the new version |
+| 30 | "lets not show probabilites for core, contextual and not relevant in app, users do not need it keep it only in english" | English-only interface showing rank, skill and label; probabilities are still logged with feedback | Checked the live app |
+| 31 | "yes, switch to immediate uploads" | Each saved rating is uploaded at once as its own file (no loss on restart) | Verified the files in the dataset |
+| 32 | "lets add bonus section in docs.tex, what would you suggest to add here?" / "yes, write 10.2 only for now" | Section 10.1 of the report (deployment, parity with the evaluated system, quantization result, the limitation that no external users tested the app) | Reviewed the text and the compiled PDF |
+
+### Other help in this period
+
+- **Report and notebook 14.** Removed the two red placeholders from the report
+  and the slides, and cleared the stale outputs of notebook 14 (they compared
+  the full and the quick run of notebook 10 and showed three false "FAIL"
+  rows). Prompts: "remove both red placeholders from docs.tex and on conclusion
+  slide", "yes, clear outputs of notebook 14".
+- **Check of section 9.** On my question "error analysis was really done?
+  numbers and other results in section 9 of pdf are not invented?" the agent
+  recomputed the numbers of section 9 from `results/phase2_error_*.csv` and the
+  notebook outputs; all matched.
+- **Manual annotation (my sheet `annotator_2`).** The agent did **not** take
+  part in the judgements. It created the empty copy of my sheet, explained the
+  columns, and checked only the format of the filled file (valid values, empty
+  cells). It refused to comment on my judgements ("my intuition is correct?"),
+  because the protocol forbids AI tools for the annotation. On my request
+  ("yes, fix not_relevant and rename the file") it replaced the spelling
+  `not_relevant` with the valid value `not relevant` in 10 rows and renamed the
+  file; no judgement was changed. It never opened the hidden answer key.
+
+### Errors of the agent in this period
+
+- It assumed my GitHub username was the same as my Hugging Face username; the
+  first push failed until I corrected the remote.
+- It planned a free Hugging Face Space, which turned out to require a paid
+  plan.
+- It overestimated the quantization speed-up (expected 2–4×, measured 1.6–1.7×).
+- It first said notebook 14 did not need attention, and only later noticed
+  that the committed notebook still showed the stale "FAIL" output.
+- The first Streamlit deployment used Python 3.14 because the version was not
+  set; the agent spotted it in the build log and I recreated the app with
+  Python 3.12.
+
+### What the agent did not do
+
+- It did not push to GitHub, upload to Hugging Face or deploy anything; I ran
+  all such commands and created all tokens and accounts myself.
+- It did not make or change any annotation judgement.
 
 
 

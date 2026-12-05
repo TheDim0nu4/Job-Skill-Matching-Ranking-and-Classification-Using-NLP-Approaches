@@ -4,6 +4,11 @@ This project investigates semantic matching between job titles and professional
 skills using NLP and sentence-embedding models. It is based on **TalentCLEF
 2026 Task B: Job-Skill Matching with Skill Type Classification**.
 
+**Live demo:** <https://job-skill-matching.streamlit.app> — enter an English job title and the best Phase 2
+system (JobBERT-v2 retrieval + cross-encoder reranking) ranks the ESCO skills and labels them core or contextual.
+Ratings left in the app are stored in a private Hugging Face dataset. Source of the demo:
+[dnlkzhan/job-skill-matching-demo](https://github.com/dnlkzhan/job-skill-matching-demo).
+
 ## Project objectives
 
 The project studies the following questions:

@@ -48,9 +48,10 @@ the tags. If several tags apply, `wrong_sense` takes precedence over `too_generi
 the analysis; the main shares are also reported without them as a sensitivity check.
 
 **Item-level label.** Items annotated by one person use that person's judgement. For the 40 shared items the label is
-the majority judgement (at least 3 of 4). A 2–2 tie is resolved by discussion after all annotations are finished; the
-decision and its reason are recorded in `annotations/adjudication.csv`. Agreement statistics always use the
-independent judgements, never the adjudicated ones.
+the most frequent judgement (4–0, 3–1 or 2–1–1). A 2–2 tie is resolved automatically by the median of the ordinal
+grades (not relevant = 0, contextual = 1, core = 2) rounded down: core vs. not relevant → contextual, core vs.
+contextual → contextual, contextual vs. not relevant → not relevant. Tied items are counted as `uncertain`, so the
+sensitivity check excludes them. Agreement statistics always use the independent judgements, never the item labels.
 
 ## 4. Analysis
 
@@ -92,7 +93,6 @@ well. The result is reported whatever its outcome.
 | `sheets/pilot.csv` | pilot sheet, not used (no pilot round) | yes |
 | `esco_skill_descriptions_v1.2.0.csv` | ESCO descriptions used in the sheets | yes |
 | `annotations/annotator_N_filled.csv` | filled sheets | yes, after all annotations are finished |
-| `annotations/adjudication.csv` | resolution of 2–2 ties | yes |
 | `key_DO_NOT_SHARE.csv`, `pilot_key_DO_NOT_SHARE.csv` | item type, qrels grade, ranks, prediction | no (ignored by git); notebook 15 recreates them deterministically |
 
 ## Changelog
@@ -100,3 +100,5 @@ well. The result is reported whatever its outcome.
 - 2026-12-05: protocol, taxonomy and analysis plan fixed; ESCO descriptions added to the sheets (notebook 15b);
   annotation guide aligned with the Task B definitions of core and contextual.
 - 2026-12-05: the team decided to skip the pilot round; the guide was not changed after any annotation.
+- 2026-12-05: 2–2 ties on shared items are resolved by a fixed automatic rule instead of a discussion (the team could
+  not meet before the deadline); changed before the analysis in notebook 15 was run.
