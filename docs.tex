@@ -722,6 +722,147 @@ analyst ii}. Analýza nezahŕňa manuálnu anotáciu: stupeň \(0\) znamená iba
 zručností sú pravdepodobne nehodnotené, ale relevantné zručnosti.
 
 % ======================================================================
+\section{Rozšírenia nad rámec povinných požiadaviek}
+\label{sec:bonus}
+% ======================================================================
+
+\subsection{Verejné nasadenie}
+\label{sec:deploy}
+
+Najlepší systém druhej etapy (JobBERT a reranking s cross-encoderom, \(K=500\),
+\(\alpha=0{,}05\)) je verejne dostupný ako webová aplikácia na
+\url{https://job-skill-matching.streamlit.app}.
+Používateľ zadá ľubovoľný anglický názov pracovnej pozície a aplikácia zoradí
+všetkých 9\,052 ESCO zručností development korpusu; zobrazí prvých 30 s
+označením \emph{core}, \emph{contextual} alebo \emph{nerelevantná} podľa
+dvojkrokového pravidla s prahmi naladenými na \emph{tune}. Pri každej zručnosti
+môže používateľ zadať hodnotenie (relevantná so správnym typom, nerelevantná,
+relevantná s nesprávnym typom) a komentár. Každé uložené hodnotenie sa ihneď
+nahrá do súkromného datasetu spolu s názvom pozície, pozíciou zručnosti,
+predikovaným typom a pravdepodobnosťami klasifikátora; osobné údaje sa
+neukladajú.
+
+Kód aplikácie je vo verejnom repozitári
+\href{https://github.com/dnlkzhan/job-skill-matching-demo}{job-skill-matching-demo}
+a prostredie je určené presnými verziami knižníc (rovnakými ako v
+\code{requirements.txt} projektu, \code{torch} pre CPU). Aplikácia beží na
+bezplatnej službe Streamlit Community Cloud; fine-tunovaný cross-encoder
+z notebooku 10 sa načíta z repozitára modelov Hugging Face a embeddingy
+zručností sú predpočítané rovnakým postupom ako v notebooku 08.
+
+Nasadený systém je totožný s vyhodnoteným systémom. Pravdepodobnosti
+cross-encodera v aplikácii sa od uložených výstupov notebooku 10 líšia v
+priemere o \(5{,}5\cdot10^{-6}\) (najviac \(5\cdot10^{-3}\) pre výpočet v
+polovičnej presnosti na GPU v notebooku 10). Kód aplikácie spustený na 152
+testovacích dotazoch dosahuje graded nDCG \(0{,}7659\) a MAP \(0{,}385\), teda
+rovnaké hodnoty ako v tabuľke~\ref{tab:rank2}. Na CPU služby trvá jeden dotaz
+približne 6\,s (500 dvojíc pre cross-encoder) a aplikácia potrebuje približne
+1{,}5\,GB pamäte.
+
+Na zrýchlenie sme vyskúšali kvantizáciu cross-encodera do formátu ONNX s
+8-bitovými váhami. Najlepší variant (kvantizované iba maticové násobenia)
+skrátil výpočet cross-encodera na CPU 1{,}6 až 1{,}7-krát (zo 17{,}6 na
+11{,}3\,s pri dvoch vláknach) a zmenšil model zo 438 na 182\,MB, ale znížil
+graded nDCG na testovacích dotazoch z \(0{,}7659\) na \(0{,}7650\), MAP z
+\(0{,}385\) na \(0{,}381\) a zmenil predikovaný typ pri \(12\,\%\) kandidátov.
+Štandardná kvantizácia všetkých vrstiev bola rýchlejšia, ale znížila nDCG na
+\(0{,}7590\). Keďže nasadený systém má zodpovedať vyhodnotenému a nekvantizovaný
+model je na CPU dostatočne rýchly, nasadili sme model bez kvantizácie.
+
+Aplikácia zatiaľ nebola testovaná používateľmi mimo autorského tímu, preto
+nemáme spätnú väzbu, ktorú by bolo možné vyhodnotiť a na jej základe upraviť
+systém. Nasadenie je pripravené na takýto zber: hodnotenia sa ukladajú
+s pravdepodobnosťami klasifikátora, takže by bolo možné porovnať, pri akých
+predikciách používatelia nesúhlasia.
+
+\subsection{Manuálna analýza chýb}
+\label{sec:manual}
+
+Analýza chýb v tabuľke~\ref{tab:errors} je automatická: stupeň \(0\) v nej
+znamená iba \enquote{bez záznamu v qrels}, takže nevieme, či vysoko zaradená
+nehodnotená zručnosť je chyba systému alebo medzera v hodnoteniach. Manuálna
+analýza odpovedá na tri otázky: (1)~ktoré chyby najlepšieho systému sú
+skutočné chyby a ktoré sú medzery alebo sporné rozhodnutia v qrels, (2)~ktoré
+druhy chýb systému sú najčastejšie a (3)~či zlepšenie odvodené z najčastejšieho
+druhu chyby zlepší poradie na dotazoch, ktoré sa na analýzu nepoužili. Protokol,
+taxonómia chýb a plán vyhodnotenia boli zapísané do repozitára
+(\code{manual_error_analysis/PROTOCOL.md}) pred začiatkom anotácie.
+
+\paragraph{Vzorka a anotácia.}
+Notebook \code{15_manual_error_analysis.ipynb} vybral náhodne (pevný seed) 200
+chýb systému iba z dotazov \emph{tune}: 67 nehodnotených zručností medzi prvými
+50 po rerankingu (\emph{FP}), 67 core zručností zaradených za počet
+relevantných zručností dotazu (\emph{FN}) a 66 relevantných zručností s
+nesprávne predikovaným typom (\emph{CONF}). Štyria členovia tímu anotovali
+každý 80 položiek; 40 položiek anotovali všetci štyria (na meranie zhody) a
+zvyšných 160 vždy jeden anotátor. Anotátor videl názov pozície, názov
+zručnosti, jej aliasy a opis z ESCO v1.2.0 (notebook
+\code{15b_skill_descriptions_for_annotation.ipynb}), teda rovnaké informácie,
+aké mal LLM pri tvorbe qrels. Stupeň v qrels, predikcia systému a typ položky
+boli skryté. Anotátor určil typ zručnosti podľa definícií Task B (core,
+contextual, nerelevantná), neistotu a značky \emph{too\_generic},
+\emph{vocab\_gap}, \emph{ambiguous\_title} a \emph{wrong\_sense}. Anotácia
+prebehla samostatne a bez LLM alebo iných nástrojov AI.
+
+\paragraph{Taxonómia chýb.}
+Kategória položky vyplýva z jej typu, ľudského úsudku a značiek
+(tabuľka~\ref{tab:taxonomy}); pri 40 spoločných položkách rozhoduje väčšina
+(aspoň 3 zo 4), remízu 2:2 rieši tím diskusiou po skončení anotácie. Zhoda sa počíta vždy
+z nezávislých úsudkov, nie z rozhodnutých.
+
+\begin{table}[ht]
+\centering
+\caption{Taxonómia chýb stanovená pred anotáciou. Chyby systému sú kandidátmi
+na zlepšenie; problémy označení ukazujú medzery alebo sporné stupne v qrels.}
+\label{tab:taxonomy}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{lll>{\raggedright\arraybackslash}Xl}
+\toprule
+\textbf{Typ} & \textbf{Ľudský úsudok} & \textbf{Značka} & \textbf{Kategória} & \textbf{Druh} \\
+\midrule
+FP & core / contextual & -- & relevantná zručnosť chýba v qrels & označenia \\
+FP & nerelevantná & wrong\_sense & zhoda slov, iný význam & systém \\
+FP & nerelevantná & too\_generic & príliš všeobecná zručnosť vysoko & systém \\
+FP & nerelevantná & iná & iný falošne pozitívny výsledok & systém \\
+FN & core & vocab\_gap & core zručnosť inak formulovaná & systém \\
+FN & core & iná & vynechaná core zručnosť & systém \\
+FN & contextual / nerelevantná & -- & sporný stupeň v qrels & označenia \\
+CONF & rovnaký typ ako qrels & -- & zámena core a contextual & systém \\
+CONF & typ ako predikcia / nerelevantná & -- & sporný typ v qrels & označenia \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Zhoda anotátorov.}
+Na 40 spoločných položkách je Fleissovo \(\kappa={}\)\,\tbd{} pre tri triedy a
+\(\kappa={}\)\,\tbd{} pre rozlíšenie relevantná/nerelevantná; zhoda v rozlíšení
+core a contextual (párové Cohenovo \(\kappa\), priemer \tbd{}) je porovnateľná
+so zhodou človeka a LLM v prehľade Task B (\(\kappa\approx0{,}54\)). Zhoda
+ľudských označení s qrels na všetkých 200 položkách je \(\kappa={}\)\,\tbd{}.
+\tbd{hlavné dôvody nezhôd na spoločných položkách}.
+
+\paragraph{Výsledky.}
+\tbd{podiel chýb systému a problémov označení; najčastejšie kategórie (tabuľka
+počtov a podielov podľa typu FP/FN/CONF); podiel nejednoznačných názvov a
+neistých úsudkov; príklady}.
+
+\paragraph{Zlepšenie a jeho overenie.}
+Pravidlo výberu zlepšenia bolo stanovené vopred: zlepšenie cieli na kategóriu
+chýb systému s najväčším počtom položiek. Pri príliš všeobecných zručnostiach
+je to penalizácia popularity zručnosti
+\(s-\lambda\cdot\log(1+\text{popularita})\), pri chybách významu a
+formulácie podobnosť názvu pozície s opisom zručnosti z ESCO
+(\(s+\beta\cdot\cos\)) a pri zámene typov váha core v očakávanom stupni
+(\(P(1)+w\cdot P(2)\) namiesto \(w=2\)). Jediný nový parameter sa naladí na
+\emph{tune} podľa graded nDCG a zlepšený systém sa raz vyhodnotí na 152
+testovacích dotazoch, ktoré sa nepoužili na výber vzorky, anotáciu ani
+ladenie, párovým bootstrapom a randomizačným testom. Najčastejšou kategóriou
+bola \tbd{kategória}, preto sme použili \tbd{zlepšenie} s parametrom
+\tbd{hodnota}. Na testovacích dotazoch sa graded nDCG zmenil z \(0{,}7659\) na
+\tbd{hodnota} (\(\Delta\) \tbd{} [95\,\% CI \tbd{}], \(p={}\)\,\tbd{}); MAP
+\tbd{}, MRR \tbd{}.
+
+% ======================================================================
 \section{Obmedzenia}
 \label{sec:limits}
 % ======================================================================
