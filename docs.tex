@@ -760,8 +760,7 @@ druhej etapy vzniknú spustením notebookov 08--12 v uvedenom poradí.
 Kandidáti, rozdelenie dotazov a pravdepodobnosti klasifikátorov sú uložené v
 repozitári, takže ďalšie kroky možno spustiť aj bez opakovania tréningu.
 Notebook \code{14_reproduction_check.ipynb} porovná novo vytvorené výsledky s
-výsledkami uloženými v repozitári v tolerančných medziach stanovených vopred. \tbd{výsledok nezávislej
-reprodukcie, ak sa uskutoční}.
+výsledkami uloženými v repozitári v tolerančných medziach stanovených vopred.
 
 % ======================================================================
 \section{Použitie LLM a AI agentov}
@@ -796,7 +795,8 @@ typu zručnosti a reranking.
   \(0{,}684\), macro-F1 \(+0{,}012\)) a s rerankingom dosahuje vyššie MAP ako
   MLP; rozdiel v graded nDCG nie je štatisticky významný.
   \item[C4:] splnený pre zhodu s oficiálnym skriptom (18 z 18 hodnôt);
-  \tbd{reprodukcia z čistého klonu}.
+  postup reprodukcie je zdokumentovaný v \code{README.md} a notebook
+  \code{14_reproduction_check.ipynb} porovná nový beh s uloženými výsledkami.
 \end{description}
 
 Hlavným zistením je, že explicitné modelovanie typu zručnosti zlepšuje kvalitu
