@@ -15,5 +15,3 @@ models/
 results/runs/
 external/
 
-# Manual error analysis: hidden answer keys (notebook 15)
-manual_error_analysis/*DO_NOT_SHARE*

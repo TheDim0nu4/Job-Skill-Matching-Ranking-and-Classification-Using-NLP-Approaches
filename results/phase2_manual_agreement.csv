@@ -1,0 +1,9 @@
+measure,value
+"Fleiss kappa, 3 classes (40 shared items)",0.2944710956049814
+"Fleiss kappa, relevant vs not relevant (40 shared items)",0.2888888888888888
+"mean pairwise Cohen kappa, 3 classes",0.28984648835147436
+"mean pairwise Cohen kappa, core vs contextual (both relevant)",0.323200985782325
+unanimous shared items (share),0.375
+"Cohen kappa, item label vs qrels grade (200 items)",0.12789534744169295
+"Cohen kappa, item label vs qrels, relevant vs not (200 items)",0.108856594461201
+"Cohen kappa, item label vs qrels, core vs contextual (both relevant)",0.10481770833333337

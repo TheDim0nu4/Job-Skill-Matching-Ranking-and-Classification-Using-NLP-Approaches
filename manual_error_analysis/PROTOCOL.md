@@ -21,7 +21,7 @@ is recorded in the changelog at the end, with the reason.
 - 40 items are annotated by all four annotators (agreement), the other 160 by one annotator each (40 per person).
 - Annotators see the job title, the skill name, aliases and the ESCO v1.2.0 description (notebook 15b), the same
   information the LLM judge of the qrels had. The qrels grade, ranks, item type and system prediction are hidden in
-  `key_DO_NOT_SHARE.csv` until all annotations are finished.
+  `key.csv` until all annotations are finished.
 - Judgements follow the Task B definitions of core and contextual (see `README.md`); no LLM is used.
 - There is no pilot round; the 20 pilot items created by notebook 15 (`sheets/pilot.csv`) are not used.
 
@@ -93,7 +93,7 @@ well. The result is reported whatever its outcome.
 | `sheets/pilot.csv` | pilot sheet, not used (no pilot round) | yes |
 | `esco_skill_descriptions_v1.2.0.csv` | ESCO descriptions used in the sheets | yes |
 | `annotations/annotator_N_filled.csv` | filled sheets | yes, after all annotations are finished |
-| `key_DO_NOT_SHARE.csv`, `pilot_key_DO_NOT_SHARE.csv` | item type, qrels grade, ranks, prediction | no (ignored by git); notebook 15 recreates them deterministically |
+| `key.csv` | item type, qrels grade, ranks, prediction, assignment of items to annotators | yes, after all annotations are finished; notebook 15 recreates it deterministically |
 
 ## Changelog
 

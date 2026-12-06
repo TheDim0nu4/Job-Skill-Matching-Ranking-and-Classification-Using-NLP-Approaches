@@ -1,0 +1,26 @@
+item_id,item_type,kind,judgements,notes,job_title,skill_name
+I000,FN,core vs contextual,core / core / contextual / core,,bilingual executive secretary,liaise with managers
+I001,FP,core vs contextual,contextual / contextual / core / contextual,loan analysis is analyst work; assistant may support it,loan operations assistant,analyse loans
+I003,CONF,core vs contextual,core / contextual / core / contextual,data-analyst part sources data,business systems analyst / data analyst,manage information sources
+I005,FN,relevance,contextual / core / contextual / not relevant,"skill is production machinery, not forklifts",forklift operator / delivery driver,operate industrial equipment
+I006,FN,relevance,core / not relevant / core / contextual,R&D / simulation-focused specialisation,electronic warfare engineer,scientific modelling
+I008,CONF,core vs contextual,contextual / core / core / contextual,PMO / methodology-tailoring role,online project manager,customise project methodologies
+I009,FP,relevance,contextual / not relevant / core / not relevant,"machine operation, not machine assembly",machine operator / packager,assemble machines
+I011,CONF,core vs contextual,contextual / contextual / core / contextual,public procurement / tendering,lead contract administrator,draft procurement technical specifications
+I012,CONF,relevance,not relevant / not relevant / core / not relevant,"obsolete job title | post closer = mortgage post-closing, not envelope production",post closer,treat envelopes
+I014,CONF,core vs contextual,contextual / core / core / core,referral frequency depends on care setting,licensed nurse,refer healthcare users
+I016,FP,core vs contextual,contextual / contextual / core / contextual,semantic-web / graph database variant,dba,resource description framework query language
+I017,CONF,core vs contextual,core / contextual / core / core,,java / iam developer,troubleshoot
+I018,FN,relevance,not relevant / not relevant / core / contextual,case-file handover / disclosure duties,district attorney,deliver case notes
+I020,FN,core vs contextual,core / contextual / core / core,,real estate office administrator,use communication and collaboration software
+I021,FP,relevance,not relevant / not relevant / core / not relevant,legacy photographic platemaking only,second pressman,enlarge negatives
+I023,FN,relevance,contextual / contextual / core / not relevant,crib that orders and receives supplies; vs not relevant | tool crib issues tools; retail merchandise delivery not typical,tool crib attendant,monitor merchandise delivery
+I024,FP,core vs contextual,core / core / contextual / contextual,lead role advising on IS solutions,lead it support engineer,keep up with the latest information systems solutions
+I025,FP,core vs contextual,contextual / core / contextual / contextual,physical retail variant; 'site' may mean e-commerce,associate site merchandiser,ensure correct goods labelling
+I026,FN,core vs contextual,core / core / contextual / core,engineering calculations,substation design engineer,mathematics
+I027,FN,core vs contextual,core / core / core / contextual,description is security surveillance; applies to patrol-heavy variant,parking officer,practice vigilance
+I030,FP,relevance,contextual / not relevant / core / contextual,electronic health records variant; physical storage otherwise,medical records custodian,data storage
+I031,FP,core vs contextual,contextual / contextual / core / contextual,insurance property claims variant,claims clerk,estimate damage
+I032,FP,core vs contextual,contextual / core / core / contextual,strategy-level variant; associate may only execute,digital media associate,develop media strategy
+I033,FN,relevance,core / not relevant / core / core,borderline: often done by accounting staff,senior residential property manager,maintain records of financial transactions
+I036,CONF,core vs contextual,contextual / contextual / core / contextual,in-store bakery that produces its own bread; clerk role is mostly sales,deli-bakery clerk,knead food products

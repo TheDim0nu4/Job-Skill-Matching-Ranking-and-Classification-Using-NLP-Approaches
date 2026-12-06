@@ -1,0 +1,11 @@
+value,tune_ndcg_graded,improvement,category
+1.0,0.7654195554418274,core weight,CONF-C
+1.25,0.7656449942719533,core weight,CONF-C
+1.5,0.7660699991339364,core weight,CONF-C
+1.75,0.7666480383663431,core weight,CONF-C
+2.0,0.767024453847959,core weight,CONF-C
+2.5,0.7670225398360533,core weight,CONF-C
+3.0,0.7672534628018898,core weight,CONF-C
+4.0,0.7675420706919341,core weight,CONF-C
+6.0,0.7677373693125322,core weight,CONF-C
+8.0,0.7677468638266549,core weight,CONF-C

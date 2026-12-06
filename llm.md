@@ -245,8 +245,9 @@ The LLM also helped explain the assumptions and limitations of random negative s
 # Use of LLMs and AI Agents — Danil Kozhan, Phase 2 (candidate pools, evaluation check, reproducibility, report)
 
 This section documents the use of an AI coding agent in my Phase 2 work,
-29 November – 5 December 2026. The deployment of the demo application
-(4–5 December) is documented in its own part at the end of this section.
+29 November – 6 December 2026. The deployment of the demo application
+(4–5 December) and the manual error analysis (5–6 December) are documented in
+their own parts at the end of this section.
 
 ## Tool
 
@@ -284,7 +285,7 @@ The prompts are copied exactly as I typed them, including typos.
 | 9 | "i want to do it, colleague approved, can you verify it worth keeping" | Downloaded the official TalentCLEF 2026 evaluation script, read it, generated TREC runs and compared: all metrics matched our `ranking_metrics.py` | Decided to keep the notebook |
 | 10 | "lets do 3 runs assure our notebook uses correct mapping do not create new notebook, update existing one instead what is the plan now?" | A plan for rewriting the existing TREC notebook as `12_official_evaluation_check.ipynb` | Approved the plan, branch name and automatic cloning |
 | 11 | "branch name ok, clone automatically, go ahead" | Notebook 12 (3 runs, correct metric mapping, `ranx` in requirements, run files ignored by git); result: 18 of 18 values match the official script | Reviewed the outputs |
-| 12 | "we can write summary too, colleagues agreed" | Changed notebook 10 to the full training mode and added the unweighted loss option; added to notebook 11 Holm correction, the fine-tuned reference on the test half and English comments | Agreed this with the notebook owners beforehand |
+| 12 | "we can write summary too, colleagues agreed" | Changed notebook 10 to the full training mode and added the unweighted loss option; added to notebook 11 Holm correction, the fine-tuned reference on the test half and English comments | Agreed this with the notebook owners beforehand. Dmytro's first run of notebook 10 used `FAST_MODE = True` (reduced grid on a subsample); I then reran notebook 10 with `FAST_MODE = False` (full search) on my GPU. All cross-encoder results in the report and in `results/` come from this full run |
 | 13 | Screenshot of the teacher's Phase 1 feedback with: "lets remove phase2-team-handoff.md notebook 13 is for additioonal points? what else can we do for additional points? also, on image you can see feedback of teacher on pahse 1, take it into account when we prepare phase 2 to turn it in" | Mapped each feedback point to a concrete Phase 2 action; explained the bonus options | Chose which actions to take; my teammate fixed the Phase 1 notebooks |
 | 14 | "yes, start the reproducibility steps, you would change only readme or what?" | Pinned `requirements.txt`, a README reproduction guide, and `14_reproduction_check.ipynb` with tolerances fixed in advance | Reviewed the changes |
 | 15 | "go ahead with 1 and 2" | Random and skill-popularity reference systems in notebook 11; a judgment-pool caveat in notebook 08 | Reviewed the changes |
@@ -383,6 +384,44 @@ results were reported back to me before anything was used.
 - It did not push to GitHub, upload to Hugging Face or deploy anything; I ran
   all such commands and created all tokens and accounts myself.
 - It did not make or change any annotation judgement.
+
+## Manual error analysis and final report (5–6 December 2026)
+
+Same tool and model as above. The protocol, the error taxonomy, the sample and
+the annotation sheets (notebooks 15 and 15b, `manual_error_analysis/`) were
+prepared by my teammates; my part was the analysis code, the report section
+and the checks below. The annotation itself was done by the four of us without
+any AI tool.
+
+### Log (verbatim prompts)
+
+| # | My prompt (verbatim) | What the agent produced | What I did / verified |
+|---|---|---|---|
+| 33 | "ok, extend notebook 15 now, so it meets everything declared in protocol.md" | Sections 3–10 of notebook 15: validation of the filled sheets, item labels, Fleiss' and Cohen's κ, error categories with the sensitivity check, list of disagreements, the improvement chosen by the protocol's rule, tuning on `tune` and one paired bootstrap / randomisation test on `test`. A guard so that the notebook no longer overwrites the sheets. Tested on random synthetic sheets with every evaluation on `tune` only, without opening the answer key | Reviewed the cells against `PROTOCOL.md` |
+| 34 | "add the demo link to the README we cannot decide shared items, suggest automatic use" | A demo link in `README.md`; a fixed rule for shared items instead of a discussion (most frequent judgement, a 2–2 tie → median grade rounded down, tied items counted as uncertain), written into `PROTOCOL.md` with a changelog entry, notebook 15 and the report, before any analysis was run | Approved the rule |
+| 35 | "i renamed it, we can push key file and remove key pilot file" | Notebook 15, `PROTOCOL.md` and `.gitignore` updated for `key.csv`; a warning to push the key only after all four sheets were in | Pushed the key together with the analysis, after all four sheets were in |
+| 36 | "check format of annotator_3 sheet" / "review what have been added with latest git pull i jsut ran and plan the work we need to do" | Format checks of the filled sheets (valid values, unchanged rows); only whitespace differences in sheet 1, which the analysis does not use. A plan for the remaining work | — |
+| 37 | "can you run notebook 15 first? how long will it run?" | Runtime estimate; notebook 15 was then run once on the four filled sheets (about 3 minutes), including the single evaluation on `test` | Read the outputs and the result files `results/phase2_manual_*.csv` |
+| 38 | "lets only update my section of llm.md, also write notebook 15 summary cell, fill docs.tex and rebuild the pdf, update placeholders on slide" | The summary cell of notebook 15, section 10.2 of the report with the results table, the bonus slide and this part | Checked the numbers against the notebook outputs and the compiled PDF |
+
+### Errors of the agent in this period
+
+- Its first version of the analysis stopped and asked for a manual decision on
+  shared items without a 3-of-4 majority; the team could not meet, so the
+  fixed automatic rule replaced it (prompt 34).
+- The first grids for the core weight and the description weight ended at
+  values that were best in the synthetic test; the agent widened them on
+  `tune` before the real run. In the real run w = 8, the edge of the widened
+  grid, was still best; the grid was not changed after the `test` evaluation,
+  and the report states this as a limitation.
+- A table inserted into `docs.tex` lost the `\\` row endings and the first
+  compilation failed; it was fixed before the PDF was saved.
+
+### What the agent did not do
+
+- It did not make, change or comment on any annotation judgement, and it did
+  not open the answer key before all four sheets were finished.
+- It did not commit or push; I did all commits and pushes.
 
 
 

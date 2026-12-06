@@ -717,9 +717,10 @@ Pokles MRR vysvetľuje zmena prvej pozície: relevantná zručnosť je na prvom
 mieste pri 96 dotazoch v baseline a pri 87 po rerankingu (34 dotazov ju
 stratilo, 25 získalo). Nové prvé zručnosti sú často vecne vhodné, ale nemajú
 záznam v qrels, napríklad \emph{identify security threats} pre \emph{security
-analyst ii}. Analýza nezahŕňa manuálnu anotáciu: stupeň \(0\) znamená iba
+analyst ii}. Táto analýza nezahŕňa manuálnu anotáciu: stupeň \(0\) znamená iba
 \enquote{bez záznamu v qrels}, takže časť \enquote{chybne} vysoko zaradených
-zručností sú pravdepodobne nehodnotené, ale relevantné zručnosti.
+zručností sú pravdepodobne nehodnotené, ale relevantné zručnosti. Manuálna
+analýza v sekcii~\ref{sec:manual} to potvrdila pri 57 zo 67 takých zručností.
 
 % ======================================================================
 \section{Rozšírenia nad rámec povinných požiadaviek}
@@ -836,17 +837,64 @@ CONF & typ ako predikcia / nerelevantná & -- & sporný typ v qrels & označenia
 \end{table}
 
 \paragraph{Zhoda anotátorov.}
-Na 40 spoločných položkách je Fleissovo \(\kappa={}\)\,\tbd{} pre tri triedy a
-\(\kappa={}\)\,\tbd{} pre rozlíšenie relevantná/nerelevantná; zhoda v rozlíšení
-core a contextual (párové Cohenovo \(\kappa\), priemer \tbd{}) je porovnateľná
-so zhodou človeka a LLM v prehľade Task B (\(\kappa\approx0{,}54\)). Zhoda
-ľudských označení s qrels na všetkých 200 položkách je \(\kappa={}\)\,\tbd{}.
-\tbd{hlavné dôvody nezhôd na spoločných položkách}.
+Na 40 spoločných položkách je Fleissovo \(\kappa=0{,}29\) pre tri triedy aj
+pre rozlíšenie relevantná/nerelevantná; jednomyseľných bolo 15 zo 40 položiek
+a 4 remízy 2:2 rozhodlo pravidlo. Zhodu výrazne znižuje jeden anotátor, ktorý
+označil za nerelevantné iba 3 z 80 položiek a za core 60: párové Cohenovo
+\(\kappa\) s ním je \(-0{,}05\) až \(0{,}12\) (pre relevantnosť \(0\)), medzi
+ostatnými tromi anotátormi \(0{,}46\) až \(0{,}61\). Zhoda v rozlíšení core a
+contextual na položkách, ktoré obaja anotátori páru považujú za relevantné, je
+v priemere \(0{,}32\) (bez spomenutého anotátora \(0{,}48\) až \(0{,}70\)), teda
+nižšia ako zhoda človeka a LLM v prehľade Task B (\(\kappa\approx0{,}54\)).
+Zhoda výsledných označení s qrels na 200 položkách je \(\kappa=0{,}13\)
+(relevantná/nerelevantná \(0{,}11\), core/contextual \(0{,}10\)); vzorka však
+obsahuje iba položky, pri ktorých sa systém a qrels rozchádzajú, takže hodnota
+nevypovedá o kvalite qrels ako celku. Z 25 nejednomyseľných položiek sa 16 líši
+iba v type core/contextual a 9 v relevantnosti. Poznámky anotátorov pri nich
+najčastejšie uvádzajú, že zručnosť patrí iba k určitému variantu pozície
+(napríklad elektronická zdravotná dokumentácia alebo poistné udalosti), menej
+často nejasný význam názvu pozície.
 
 \paragraph{Výsledky.}
-\tbd{podiel chýb systému a problémov označení; najčastejšie kategórie (tabuľka
-počtov a podielov podľa typu FP/FN/CONF); podiel nejednoznačných názvov a
-neistých úsudkov; príklady}.
+Chyby systému tvoria \(45{,}5\,\%\) položiek (91 z 200) a problémy označení
+\(54{,}5\,\%\) (tabuľka~\ref{tab:manual}). Najčastejšou kategóriou je
+\emph{FP-A}: 57 zo 67 vysoko zaradených zručností bez záznamu v qrels anotátori
+považovali za relevantné (27 za core), takže ide prevažne o medzery v qrels a
+skutočná kvalita poradia je vyššia, ako ukazujú metriky. Medzi chybami systému
+prevláda zámena core a contextual (\emph{CONF-C}, 38 zo 66 položiek CONF) a
+vynechané core zručnosti (\emph{FN-M} 33, \emph{FN-V} 10). Príliš všeobecné
+zručnosti (\emph{FP-G}) sa nevyskytli a zhoda slov s iným významom
+(\emph{FP-S}) iba trikrát. Neisté bolo \(47{,}5\,\%\) úsudkov a nejednoznačný
+názov pozície sa týkal \(19\,\%\) položiek. Bez neistých položiek klesne
+podiel \emph{FN-Q} z \(9{,}5\,\%\) na \(1{,}0\,\%\): sporný stupeň core v qrels
+je takmer vždy sporný aj pre ľudí. Podiely ostatných kategórií sa menia málo.
+
+\begin{table}[ht]
+\centering
+\caption{Kategórie chýb na 200 položkách (\emph{tune}). Podiel v type je
+vzhľadom na 67 FP, 67 FN alebo 66 CONF položiek; posledný stĺpec je podiel
+zo všetkých položiek bez neistých úsudkov.}
+\label{tab:manual}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Kategória} & \textbf{Druh} & \textbf{Počet} & \textbf{Podiel v type} &
+\textbf{Podiel} & \textbf{Bez neistých} \\
+\midrule
+FP-A & označenia & 57 & \(85{,}1\,\%\) & \(28{,}5\,\%\) & \(30{,}5\,\%\) \\
+FP-S & systém & 3 & \(4{,}5\,\%\) & \(1{,}5\,\%\) & \(2{,}9\,\%\) \\
+FP-G & systém & 0 & \(0{,}0\,\%\) & \(0{,}0\,\%\) & \(0{,}0\,\%\) \\
+FP-O & systém & 7 & \(10{,}4\,\%\) & \(3{,}5\,\%\) & \(2{,}9\,\%\) \\
+FN-V & systém & 10 & \(14{,}9\,\%\) & \(5{,}0\,\%\) & \(4{,}8\,\%\) \\
+FN-M & systém & 33 & \(49{,}3\,\%\) & \(16{,}5\,\%\) & \(21{,}0\,\%\) \\
+FN-Q & označenia & 19 & \(28{,}4\,\%\) & \(9{,}5\,\%\) & \(1{,}0\,\%\) \\
+FN-N & označenia & 5 & \(7{,}5\,\%\) & \(2{,}5\,\%\) & \(1{,}0\,\%\) \\
+CONF-C & systém & 38 & \(57{,}6\,\%\) & \(19{,}0\,\%\) & \(22{,}9\,\%\) \\
+CONF-Q & označenia & 25 & \(37{,}9\,\%\) & \(12{,}5\,\%\) & \(11{,}4\,\%\) \\
+CONF-N & označenia & 3 & \(4{,}5\,\%\) & \(1{,}5\,\%\) & \(1{,}9\,\%\) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Zlepšenie a jeho overenie.}
 Pravidlo výberu zlepšenia bolo stanovené vopred: zlepšenie cieli na kategóriu
@@ -858,11 +906,19 @@ formulácie podobnosť názvu pozície s opisom zručnosti z ESCO
 (\(P(1)+w\cdot P(2)\) namiesto \(w=2\)). Jediný nový parameter sa naladí na
 \emph{tune} podľa graded nDCG a zlepšený systém sa raz vyhodnotí na 152
 testovacích dotazoch, ktoré sa nepoužili na výber vzorky, anotáciu ani
-ladenie, párovým bootstrapom a randomizačným testom. Najčastejšou kategóriou
-bola \tbd{kategória}, preto sme použili \tbd{zlepšenie} s parametrom
-\tbd{hodnota}. Na testovacích dotazoch sa graded nDCG zmenil z \(0{,}7659\) na
-\tbd{hodnota} (\(\Delta\) \tbd{} [95\,\% CI \tbd{}], \(p={}\)\,\tbd{}); MAP
-\tbd{}, MRR \tbd{}.
+ladenie, párovým bootstrapom a randomizačným testom. Najväčšou kategóriou
+chýb systému bola \emph{CONF-C} (38 položiek), preto sme ladili váhu core
+\(w\). Na \emph{tune} bola najlepšia hodnota \(w=8\) (graded nDCG
+\(0{,}7670\to0{,}7677\)). Na testovacích dotazoch sa graded nDCG zvýšil z
+\(0{,}7659\) na \(0{,}7669\) (\(\Delta=+0{,}0011\), 95\,\% CI
+\([0{,}0003;\,0{,}0019]\), \(p=0{,}005\)), takže podľa vopred stanoveného
+kritéria je zlepšenie potvrdené. MAP (\(0{,}3847\to0{,}3844\), \(p=0{,}49\)) a
+MRR (\(0{,}7383\to0{,}7380\), \(p=0{,}97\)) sa nezmenili. Zlepšenie je
+štatisticky významné, ale prakticky malé: vyššia váha core iba posúva core
+zručnosti pred contextual v rámci relevantných, čo odmeňuje graded nDCG, nie
+binárne metriky. Hodnota \(w=8\) leží na okraji mriežky a skóre na
+\emph{tune} ešte mierne rástlo; mriežku sme po vyhodnotení na teste
+nerozširovali, aby test zostal nezávislý.
 
 % ======================================================================
 \section{Obmedzenia}
@@ -948,8 +1004,9 @@ zručnosť spolu. Prvú pozíciu (MRR) reranking nezlepšuje. Ďalšia práca by
 priniesť graded alebo pairwise loss, ktorý počas tréningu priamo uprednostní
 core pred contextual, lepšie zosúladenie tréningových označení ESCO s
 evaluačnými stupňami, naučený reranker nad väčším počtom kandidátov a
-manuálne overenie nehodnotených zručností, ktoré dnes vstupujú do evaluácie
-ako nerelevantné.
+doplnenie hodnotení pre nehodnotené zručnosti, ktoré dnes vstupujú do evaluácie
+ako nerelevantné; manuálna analýza ukázala, že väčšina vysoko zaradených
+nehodnotených zručností je relevantná.
 
 \printbibliography[heading=bibintoc,title={Literatúra}]
 
