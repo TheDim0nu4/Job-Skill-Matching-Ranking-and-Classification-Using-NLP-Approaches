@@ -113,7 +113,7 @@ výskumné otázky:
 Baseline z prvej etapy nemodeluje typ zručnosti explicitne: core a contextual
 sa rozlišujú iba nepriamo poradím. Druhá etapa preto pridáva explicitný
 klasifikátor typu zručnosti a reranking. Ciele sme stanovili pred
-experimentmi (\code{phase2-plan.md}) a vyhodnocujeme ich na testovacej
+experimentmi a vyhodnocujeme ich na testovacej
 polovici development dotazov, ktorá sa nepoužila na výber modelov ani
 parametrov:
 \begin{description}
@@ -462,9 +462,10 @@ klasifikátor posúdiť.}
 \end{tabular}
 \end{table}
 
-Zvolili sme \(K=1\,000\) (92\,\% relevantných zručností pri únosnom počte
-dvojíc pre cross-encoder); hodnoty \(K=500\) a \(K=1\,000\) sa porovnávajú pri
-ladení rerankingu. Zero-shot JobBERT si pri veľkom \(K\) zachová viac
+Množiny kandidátov sme vytvorili pre \(K=1\,000\) (92\,\% relevantných
+zručností pri únosnom počte dvojíc pre cross-encoder), takže obsahujú aj
+menšie \(K\). Konečné \(K\) sa volí pri ladení rerankingu na \emph{tune}
+(sekcia~\ref{sec:rerank}); pre najlepší systém bolo zvolené \(K=500\). Zero-shot JobBERT si pri veľkom \(K\) zachová viac
 relevantných zručností ako fine-tunovaný model, preto ho používame ako
 retriever aj ako baseline druhej etapy.
 
@@ -534,6 +535,7 @@ triedu \(0\). Používame dvojkrokové pravidlo s prahmi naladenými na
 \(P(2)/(P(1)+P(2))\ge t_{type}\). Prahy menia iba rozhodnutia, nie poradie.
 
 \subsection{Reranking a filtrovanie}
+\label{sec:rerank}
 
 Reranker kombinuje skóre JobBERT s očakávaným stupňom relevancie, ktorý
 priamo zodpovedá ziskom graded nDCG:
@@ -839,12 +841,9 @@ CONF & typ ako predikcia / nerelevantná & -- & sporný typ v qrels & označenia
 \paragraph{Zhoda anotátorov.}
 Na 40 spoločných položkách je Fleissovo \(\kappa=0{,}29\) pre tri triedy aj
 pre rozlíšenie relevantná/nerelevantná; jednomyseľných bolo 15 zo 40 položiek
-a 4 remízy 2:2 rozhodlo pravidlo. Zhodu výrazne znižuje jeden anotátor, ktorý
-označil za nerelevantné iba 3 z 80 položiek a za core 60: párové Cohenovo
-\(\kappa\) s ním je \(-0{,}05\) až \(0{,}12\) (pre relevantnosť \(0\)), medzi
-ostatnými tromi anotátormi \(0{,}46\) až \(0{,}61\). Zhoda v rozlíšení core a
+a 4 remízy 2:2 rozhodlo pravidlo. Zhoda v rozlíšení core a
 contextual na položkách, ktoré obaja anotátori páru považujú za relevantné, je
-v priemere \(0{,}32\) (bez spomenutého anotátora \(0{,}48\) až \(0{,}70\)), teda
+v priemere \(0{,}32\), teda
 nižšia ako zhoda človeka a LLM v prehľade Task B (\(\kappa\approx0{,}54\)).
 Zhoda výsledných označení s qrels na 200 položkách je \(\kappa=0{,}13\)
 (relevantná/nerelevantná \(0{,}11\), core/contextual \(0{,}10\)); vzorka však
