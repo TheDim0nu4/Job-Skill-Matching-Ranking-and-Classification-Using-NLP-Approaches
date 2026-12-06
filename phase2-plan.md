@@ -242,3 +242,26 @@ Phase 2 runs in the conda environment `job-skill-matching`
 `transformers 5.20.2`) on an NVIDIA GPU. The fine-tuned Phase 1 models in
 `models/` are not stored in git; notebook 08 skips the fine-tuned comparison
 when they are missing.
+
+## Execution summary (6 December 2026)
+
+The plan above was written before the experiments. This section summarises how
+each experiment was carried out and what it produced; all values come from the
+result files in `results/` and are reported in `docs.pdf`.
+
+| Experiment | Result | Implementation details |
+|---|---|---|
+| 1 Candidate recall (08) | Recall table and shared pools (development pool K = 1000) | — |
+| 2 MLP (09) | MLP (hidden 512, dropout 0.3) and the logistic-regression baseline, selected on `val` log-loss | The unweighted variant was selected over class weighting |
+| 3 Cross-encoder (10) | `TechWolf/JobBERT-v2`, grid of 3 learning rates × 2 class weightings, up to 3 epochs; selected lr 4e-5, no class weighting, epoch 2 | Trained on 300,000 pairs (50,000 random positives + 250,000 hard negatives) with a prior-shift correction of the logits; the optional MiniLM comparison was not run |
+| 4 Reranking (11) | Selected on `tune`: cross-encoder rerank K = 500, α = 0.05; MLP rerank K = 500, α = 0.1; filters with K = 1000 (cross-encoder) and K = 500 (MLP) | Random and skill-popularity reference systems included |
+| 5 Final comparison (11) | On `test`: graded nDCG 0.7384 → 0.7659, MAP 0.342 → 0.385 (cross-encoder rerank) | Paired bootstrap and randomisation tests with Holm correction; fine-tuned JobBERT on the same `test` half |
+| 6 Official evaluation check (12) | 18 of 18 values match the official script | — |
+| 7 Error analysis (13, 15) | Notebook 13: automatic categories (retrieval / classification / reranking failure) on `test`. Notebooks 15 and 15b: manual analysis of 200 errors from `tune` queries; the chosen improvement (core weight w = 8 instead of 2) increased graded nDCG on `test` from 0.7659 to 0.7669 (p = 0.005) | Four annotators (Fleiss' and pairwise Cohen's κ); protocol, taxonomy and improvement rule in `manual_error_analysis/PROTOCOL.md` |
+
+Bonus work:
+
+- `14_reproduction_check.ipynb`: compares a fresh run with the committed
+  results within tolerances fixed in advance.
+- Public demo of the final system (https://job-skill-matching.streamlit.app),
+  with user feedback stored in a private dataset.

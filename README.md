@@ -256,13 +256,13 @@ The per-job analysis is in
 [`results/error_analysis_per_job.csv`](results/error_analysis_per_job.csv),
 and [`results/error_analysis_hardest_jobs.csv`](results/error_analysis_hardest_jobs.csv).
 
-See [`results.md`](results.md) for the complete current results table and a
-short interpretation.
+The complete results of both phases and their interpretation are in the
+report [`docs.pdf`](docs.pdf).
 
 ## Project report
 
-[`report.md`](report.md) provides the project-oriented description of the
-problem, data, methods, experiments, results, and conclusions.
+[`docs.pdf`](docs.pdf) (source [`docs.tex`](docs.tex), in Slovak) describes the
+problem, data, methods, experiments, results, and conclusions of both phases.
 
 ## Installation
 
