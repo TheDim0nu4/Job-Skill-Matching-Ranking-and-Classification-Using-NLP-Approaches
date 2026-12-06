@@ -190,6 +190,28 @@ paired test over queries (paired bootstrap or randomization test) and report
 confidence intervals. Explain trade-offs when a system improves classification
 but not every ranking metric.
 
+## Experiment 6: Official evaluation check (notebook 12)
+
+Verify that our metric code (`ranking_metrics.py`) reproduces the official
+TalentCLEF 2026 evaluation script
+([TalentCLEF/talentclef26_evaluation_script](https://github.com/TalentCLEF/talentclef26_evaluation_script),
+based on `ranx`). The notebook clones the script into `external/` (ignored by
+git), writes TREC run files for three systems — zero-shot JobBERT baseline,
+MLP rerank, cross-encoder rerank — over all 304 development queries and all
+9,052 skills into `results/runs/` (ignored by git), and compares graded nDCG,
+binary nDCG, MAP, MRR, P@5 and P@10 with the official output. Output:
+`results/phase2_official_eval_check.csv`.
+
+## Experiment 7: Error analysis (notebook 13)
+
+Categorise errors of the final system into retrieval failure (relevant skill
+outside the top-K), classification failure, reranking failure, and possible
+annotation gap (a label-0 skill that is plausibly relevant). Define the
+categories before annotating; two team members label the same sample
+independently and report Cohen's kappa. Derive one targeted improvement, tune
+it on development `tune` queries and confirm it on `test`. Per-query metrics
+from notebook 11 are in `results/phase2_rerank_per_query.csv`.
+
 ## Execution order
 
 ```text
@@ -198,6 +220,8 @@ but not every ranking metric.
 09 MLP classifier      10 cross-encoder classifier   (in parallel)
         ↓                       ↓
 11 reranking ablation + final comparison
+        ↓
+12 official evaluation check      13 error analysis
 ```
 
 The main Phase 2 comparison is:

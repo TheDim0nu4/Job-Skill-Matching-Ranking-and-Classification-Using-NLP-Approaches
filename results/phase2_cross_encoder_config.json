@@ -4,21 +4,21 @@
     "jobbert": {
       "hf_name": "TechWolf/JobBERT-v2",
       "lr": 4e-05,
-      "class_weighting": "balanced",
+      "class_weighting": "none",
       "best_epoch": 2,
-      "epochs_run": 2,
-      "val_log_loss": 0.09593442193994327,
-      "val_macro_f1": 0.40288850618713345,
-      "train_seconds": 429.5270195999765
+      "epochs_run": 3,
+      "val_log_loss": 0.08272962456832476,
+      "val_macro_f1": 0.5204921608362477,
+      "train_seconds": 2569.4824544999283
     }
   },
   "max_len": 48,
   "batch_size": 64,
-  "max_epochs": 2,
+  "max_epochs": 3,
   "neg_to_pos_ratio": 5,
-  "max_train_pairs": 100000,
-  "train_pairs_used": 99996,
-  "val_pairs_used": 60000,
+  "max_train_pairs": 300000,
+  "train_pairs_used": 300000,
+  "val_pairs_used": 149000,
   "skill_text_mode": "first",
   "fp16": true,
   "seed": 42

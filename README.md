@@ -4,6 +4,11 @@ This project investigates semantic matching between job titles and professional
 skills using NLP and sentence-embedding models. It is based on **TalentCLEF
 2026 Task B: Job-Skill Matching with Skill Type Classification**.
 
+**Live demo:** <https://job-skill-matching.streamlit.app> — enter an English job title and the best Phase 2
+system (JobBERT-v2 retrieval + cross-encoder reranking) ranks the ESCO skills and labels them core or contextual.
+Ratings left in the app are stored in a private Hugging Face dataset. Source of the demo:
+[dnlkzhan/job-skill-matching-demo](https://github.com/dnlkzhan/job-skill-matching-demo).
+
 ## Project objectives
 
 The project studies the following questions:
@@ -131,8 +136,29 @@ The data-processing workflow is documented in
 - [`experiments/07_final_comparison_and_error_analysis.ipynb`](experiments/07_final_comparison_and_error_analysis.ipynb)
   compares all eight final systems and generates error-analysis outputs.
 
+Phase 2 (skill-type classification and reranking, plan in
+[`phase2-plan.md`](phase2-plan.md)):
+
+- [`experiments/08_candidate_recall_and_pools.ipynb`](experiments/08_candidate_recall_and_pools.ipynb)
+  measures JobBERT candidate recall and builds the shared candidate pools and
+  the `tune` / `test` split of the development queries.
+- [`experiments/09_mlp_classifier.ipynb`](experiments/09_mlp_classifier.ipynb)
+  trains an MLP skill-type classifier on frozen JobBERT embeddings.
+- [`experiments/10_cross_encoder_classifier.ipynb`](experiments/10_cross_encoder_classifier.ipynb)
+  fine-tunes a JobBERT cross-encoder skill-type classifier.
+- [`experiments/11_reranking_and_final_comparison.ipynb`](experiments/11_reranking_and_final_comparison.ipynb)
+  reranks the candidates with the classifier probabilities and compares all
+  systems on the `test` queries.
+- [`experiments/12_official_evaluation_check.ipynb`](experiments/12_official_evaluation_check.ipynb)
+  checks our metrics against the official TalentCLEF 2026 evaluation script.
+- [`experiments/13_error_analysis.ipynb`](experiments/13_error_analysis.ipynb)
+  analyses the errors of the best Phase 2 system on the `test` queries.
+- [`experiments/14_reproduction_check.ipynb`](experiments/14_reproduction_check.ipynb)
+  compares freshly reproduced results with the committed ones.
+
 Ranking metrics are implemented in
-[`ranking_metrics.py`](ranking_metrics.py). Saved experiment results are in
+[`ranking_metrics.py`](ranking_metrics.py); shared Phase 2 data loading is in
+[`phase2_data.py`](phase2_data.py). Saved experiment results are in
 [`results/`](results/).
 
 ## Methodology
@@ -189,7 +215,28 @@ processed CSV files.
 
 ## Current results
 
-The current experiments include the following approaches:
+### Phase 2 (152 `test` development queries)
+
+| System | graded nDCG | MAP | MRR |
+|---|---:|---:|---:|
+| Random ranking | 0.4453 | 0.0215 | 0.0788 |
+| Skill popularity | 0.4892 | 0.0361 | 0.2227 |
+| Zero-shot JobBERT (baseline) | 0.7384 | 0.3421 | 0.7762 |
+| + MLP reranking | 0.7622 | 0.3750 | 0.7579 |
+| + cross-encoder reranking | **0.7659** | **0.3847** | 0.7383 |
+
+Both rerankers improve graded nDCG and MAP significantly over the baseline
+(paired bootstrap / randomisation test over queries, Holm-corrected
+p = 0.001). The cross-encoder is the better skill-type classifier
+(core-vs-contextual AUC 0.756 vs 0.684 for the MLP and 0.577 for the JobBERT
+cosine). Details: [`results/phase2_rerank_test_summary.csv`](results/phase2_rerank_test_summary.csv),
+[`results/phase2_cross_encoder_vs_mlp.csv`](results/phase2_cross_encoder_vs_mlp.csv).
+Our metrics match the official TalentCLEF 2026 evaluation script
+([`results/phase2_official_eval_check.csv`](results/phase2_official_eval_check.csv)).
+
+### Phase 1 (all 304 development queries)
+
+The Phase 1 experiments include the following approaches:
 
 - zero-shot cosine similarity with MiniLM, MPNet, JobBERT, BGE, and E5;
 - first, mean, and maximum aggregation of skill aliases;
@@ -219,12 +266,120 @@ problem, data, methods, experiments, results, and conclusions.
 
 ## Installation
 
-Install the listed dependencies with:
+Requirements:
+
+- Python 3.12;
+- an NVIDIA GPU with at least 6 GB memory and a CUDA 12.6-compatible driver
+  (results were produced on an RTX 4050 Laptop GPU; CPU-only runs are possible
+  for notebooks 08, 09, 11 and 12 but much slower, and impractical for 10);
+- `git` (the repository must be cloned, not downloaded as a ZIP, because
+  notebook 14 compares results with the committed versions);
+- internet access (Hugging Face models are downloaded on first use; notebook
+  12 clones the official evaluation script);
+- about 5 GB of free disk space.
+
+Create a clean environment and install the pinned dependencies. PyTorch must
+be installed first from the PyTorch index, because a plain `pip install torch`
+gives a CPU-only build on Windows:
 
 ```bash
+git clone https://github.com/TheDim0nu4/Job-Skill-Matching-Ranking-and-Classification-Using-NLP-Approaches.git
+cd Job-Skill-Matching-Ranking-and-Classification-Using-NLP-Approaches
+
+conda create -n job-skill-matching python=3.12 -y
+conda activate job-skill-matching
+pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
+
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
-The notebooks download pretrained models from Hugging Face on first use.
-Run notebooks from the repository root unless a notebook explicitly changes
-its working directory.
+The last command must print `2.14.1+cu126 True`. A `venv` works as well as
+conda.
+
+## Reproducing the results
+
+Run the notebooks from the repository root. Each command executes a notebook
+and saves its outputs in place; the notebooks can also be run interactively
+with "Restart & Run All". Choose one of the two paths below.
+
+| Notebook | What it reproduces | Approx. time (RTX 4050 Laptop) |
+|---|---|---|
+| 08 | candidate recall, candidate pools, `tune` / `test` split | 5 min |
+| 09 | MLP classifier, its metrics and probabilities | 30 min |
+| 10 | cross-encoder classifier, its metrics and probabilities | 4 h |
+| 11 | reranking ablation and final Phase 2 comparison on `test` | 5 min |
+| 12 | agreement of our metrics with the official evaluation script | 10 min |
+| 13 | error analysis of the best system | 5 min |
+| 14 | pass / fail comparison with the committed results | 1 min |
+
+### Quick path (about 1 hour, recommended)
+
+Uses the committed candidate pools (output of notebook 08) and the committed
+cross-encoder probabilities (output of notebook 10), and re-runs everything
+else:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/09_mlp_classifier.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/11_reranking_and_final_comparison.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/12_official_evaluation_check.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/13_error_analysis.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/14_reproduction_check.ipynb
+```
+
+Do not run notebook 08 in the quick path. It rebuilds the candidate pools, and
+GPU encoding is not bit-for-bit deterministic: a near-tie at the pool boundary
+can swap a single candidate, after which the committed cross-encoder
+probabilities no longer cover exactly the same pairs and notebook 11 stops
+with an alignment error. In the quick path notebook 14 reports the
+cross-encoder checks as `skipped`.
+
+### Full path (about 5 hours)
+
+Rebuilds everything, including the candidate pools and both classifiers:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/08_candidate_recall_and_pools.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/09_mlp_classifier.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/10_cross_encoder_classifier.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/11_reranking_and_final_comparison.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/12_official_evaluation_check.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/13_error_analysis.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 experiments/14_reproduction_check.ipynb
+```
+
+### What counts as reproduced
+
+GPU training and encoding are not bit-for-bit deterministic, so the results
+are compared with the committed results within tolerances fixed in advance.
+Notebook 14 checks these values automatically and prints every value, the
+committed value, the difference and pass / fail (`results/reproduction_check.csv`).
+The same values can also be checked by hand:
+
+| Result | Where | Expected | Tolerance |
+|---|---|---:|---:|
+| Zero-shot JobBERT recall@500 / @1000 | `results/phase2_candidate_recall_summary.csv` | 0.730 / 0.921 | ±0.001 |
+| Zero-shot JobBERT graded nDCG, all 304 queries | `results/phase2_official_eval_check.csv`, column `ours` | 0.7381 | ±0.0001 |
+| All metrics equal the official evaluation script | `results/phase2_official_eval_check.csv`, column `match` | all `True` | – |
+| MLP relevance AUC / core-vs-contextual AUC (`test`) | `results/phase2_mlp_metrics.csv`, row `mlp` | 0.732 / 0.684 | ±0.01 |
+| MLP macro-F1, tuned thresholds (`test`) | `results/phase2_mlp_metrics_thresholded.csv` | 0.456 | ±0.02 |
+| Cross-encoder relevance AUC / core-vs-contextual AUC (`test`) | `results/phase2_cross_encoder_vs_mlp.csv` | 0.742 / 0.756 | ±0.01 |
+| Cross-encoder macro-F1, tuned thresholds (`test`) | `results/phase2_cross_encoder_vs_mlp.csv` | 0.468 | ±0.02 |
+| Baseline graded nDCG (`test`) | `results/phase2_rerank_test_summary.csv` | 0.7384 | ±0.0001 |
+| MLP rerank graded nDCG / MAP (`test`) | `results/phase2_rerank_test_summary.csv` | 0.7622 / 0.3750 | ±0.005 |
+| Cross-encoder rerank graded nDCG / MAP (`test`) | `results/phase2_rerank_test_summary.csv` | 0.7659 / 0.3847 | ±0.005 |
+| Both rerankers beat the baseline (graded nDCG, Holm-corrected p < 0.05) | `results/phase2_rerank_test_summary.csv` | yes | – |
+
+The zero-shot baseline involves no training, so it must match almost
+exactly; the trained classifiers and the reranking results get small
+tolerances.
+
+Phase 1 notebooks (01–07) are not needed for the Phase 2 results. Notebook 06
+fine-tunes three models (several hours); notebooks 08 and 11 use the
+fine-tuned JobBERT only for reference rows and skip them when
+`models/jobbert_mnrl_mean_alias` is missing (notebook 11 reads the fine-tuned
+per-query metrics from `results/error_analysis_per_job.csv`).
+
+Files created during reproduction that are not stored in git: `models/`
+(trained weights, caches), `results/runs/` (TREC run files, about 600 MB) and
+`external/` (official evaluation script).

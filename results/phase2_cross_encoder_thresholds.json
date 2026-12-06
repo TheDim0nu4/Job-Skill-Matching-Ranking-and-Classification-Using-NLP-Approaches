@@ -1,8 +1,8 @@
 {
   "criterion": "macro-F1 on development tune queries",
   "ce_jobbert": {
-    "tune_macro_f1": 0.4677636277659134,
-    "t_rel": 0.036971923599416825,
-    "t_type": 0.644210362074853
+    "tune_macro_f1": 0.472184610427232,
+    "t_rel": 0.01336478210662066,
+    "t_type": 0.6738124142484812
   }
 }

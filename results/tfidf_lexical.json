@@ -1,0 +1,10 @@
+{
+  "description": "Lexical baseline: TF-IDF (word 1-2 grams) cosine, job title vs skill aliases.",
+  "ndcg_graded": 0.5033,
+  "ndcg_binary": 0.5434,
+  "map_binary": 0.0521,
+  "mrr_binary": 0.4727,
+  "p@1": 0.3257,
+  "p@5": 0.2447,
+  "p@10": 0.2322
+}

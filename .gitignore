@@ -10,3 +10,10 @@ venv/
 .env
 .cache/models/
 models/
+
+# Phase 2 official evaluation check (notebook 12)
+results/runs/
+external/
+
+# Manual error analysis: hidden answer keys (notebook 15)
+manual_error_analysis/*DO_NOT_SHARE*
